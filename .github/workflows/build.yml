@@ -46,23 +46,14 @@ jobs:
         run: |
           ./gradlew :app:assembleRelease
 
-          DIST_DIR="app/build/outputs/apk/dist"
-          mkdir -p "$DIST_DIR"
-          OUT_DIR="app/build/outputs/apk/release"
-          VERSION=$(jq -r '.elements[0].versionName' "$OUT_DIR/output-metadata.json")
-          APK=$(find "$OUT_DIR" -name "*.apk" | head -n 1)
-          if [ -z "$APK" ]; then
-            echo "::error::没有找到安装包"
-            exit 1
-          fi
-          SUFFIX=""
-          case "$APK" in *unsigned*) SUFFIX="-unsigned" ;; esac
-          mv "$APK" "$DIST_DIR/WhiteNoise-$VERSION$SUFFIX.apk"
-          ls -l "$DIST_DIR"
+          cd app/build/outputs/apk/release
+          APK=$(jq -r '.elements[0].outputFile' output-metadata.json)
+          VERSION=$(jq -r '.elements[0].versionName' output-metadata.json)
+          mv "$APK" "WhiteNoise-$VERSION${APK#app-release}"
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
-          path: app/build/outputs/apk/dist/WhiteNoise-*.apk
+          path: app/build/outputs/apk/release/WhiteNoise-*.apk
           archive: false
           if-no-files-found: error
