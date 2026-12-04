@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -45,6 +46,8 @@ fun MainAppScreen(uiState: NoiseUiState, viewModel: NoiseViewModel) {
     }
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    val colorListState = rememberLazyListState()
+    val otherListState = rememberLazyListState()
 
     Scaffold(
         topBar = {
@@ -105,6 +108,7 @@ fun MainAppScreen(uiState: NoiseUiState, viewModel: NoiseViewModel) {
                 noises =
                     if (selectedTab == 0) NoiseCategory.COLOR.types else NoiseCategory.OTHER.types,
                 onTypeSelected = { viewModel.setNoiseType(it) },
+                listState = if (selectedTab == 0) colorListState else otherListState,
             )
         } else {
             SettingsScreen(

@@ -3,7 +3,9 @@ package io.github.amahteru.whitenoise.ui.screens
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -22,8 +24,10 @@ fun SoundsScreen(
     currentType: NoiseType,
     noises: List<NoiseType>,
     onTypeSelected: (NoiseType) -> Unit,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     LazyColumn(
+        state = listState,
         contentPadding =
             PaddingValues(
                 start = AppSpacing.lg,
