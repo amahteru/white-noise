@@ -21,7 +21,7 @@ fun NoiseCard(style: NoiseStyle, isSelected: Boolean, onClick: () -> Unit) {
                 tint =
                     style.tint
                         ?: if (isSelected) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         },
         trailingContent = {
@@ -29,10 +29,10 @@ fun NoiseCard(style: NoiseStyle, isSelected: Boolean, onClick: () -> Unit) {
                 Icon(
                     painter = painterResource(R.drawable.ic_check),
                     contentDescription = "已选择",
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = MaterialTheme.colorScheme.primary,
                 )
             }
-        }
+        },
     ) {
         Text(style.label)
     }

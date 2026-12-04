@@ -99,7 +99,7 @@ private constructor(
     private val b1: Double,
     private val b2: Double,
     private val a1: Double,
-    private val a2: Double
+    private val a2: Double,
 ) : MonoFilter {
     private var x1 = 0.0
     private var x2 = 0.0
@@ -123,8 +123,14 @@ private constructor(
     }
 
     companion object {
-        private fun normalized(b0: Double, b1: Double, b2: Double, a0: Double, a1: Double, a2: Double) =
-            Biquad(b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0)
+        private fun normalized(
+            b0: Double,
+            b1: Double,
+            b2: Double,
+            a0: Double,
+            a1: Double,
+            a2: Double,
+        ) = Biquad(b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0)
 
         fun bandpass(hz: Double, q: Double, sampleRate: Double): Biquad {
             val w0 = 2.0 * PI * hz / sampleRate
@@ -143,7 +149,7 @@ private constructor(
                 a * ((a + 1) - (a - 1) * cosW0 - k),
                 (a + 1) + (a - 1) * cosW0 + k,
                 -2.0 * ((a - 1) + (a + 1) * cosW0),
-                (a + 1) + (a - 1) * cosW0 - k
+                (a + 1) + (a - 1) * cosW0 - k,
             )
         }
 
@@ -158,7 +164,7 @@ private constructor(
                 a * ((a + 1) + (a - 1) * cosW0 - k),
                 (a + 1) - (a - 1) * cosW0 + k,
                 2.0 * ((a - 1) - (a + 1) * cosW0),
-                (a + 1) - (a - 1) * cosW0 - k
+                (a + 1) - (a - 1) * cosW0 - k,
             )
         }
     }

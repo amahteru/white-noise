@@ -17,7 +17,7 @@ fun SectionHeader(text: String) {
             Modifier.padding(
                 start = MaterialTheme.spacing.medium,
                 top = MaterialTheme.spacing.small,
-                bottom = MaterialTheme.spacing.small
-            )
+                bottom = MaterialTheme.spacing.small,
+            ),
     )
 }

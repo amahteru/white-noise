@@ -5,14 +5,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
-import kotlin.time.Duration.Companion.minutes
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import io.github.amahteru.whitenoise.data.SettingsDataStore
 import io.github.amahteru.whitenoise.domain.DailyStopSchedule
 import io.github.amahteru.whitenoise.domain.NoiseType
@@ -22,6 +14,14 @@ import io.github.amahteru.whitenoise.domain.TimerManager
 import io.github.amahteru.whitenoise.service.NoiseService
 import io.github.amahteru.whitenoise.service.sendFadePlayPause
 import io.github.amahteru.whitenoise.service.sendLiveValue
+import javax.inject.Inject
+import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 data class NoiseUiState(
     val settings: Settings = Settings(),
@@ -29,7 +29,7 @@ data class NoiseUiState(
     val activeRemainingMillis: Long = 0L,
     val totalTimerMillis: Long = 0L,
     val isTimerRunning: Boolean = false,
-    val isLoading: Boolean = true
+    val isLoading: Boolean = true,
 )
 
 @HiltViewModel
@@ -47,7 +47,7 @@ constructor(private val dataStore: SettingsDataStore, private val timerManager: 
                 _isPlaying,
                 timerManager.activeRemainingMillis,
                 timerManager.totalTimerMillis,
-                timerManager.isTimerRunning
+                timerManager.isTimerRunning,
             ) { settings, isPlaying, remaining, total, isTimerRunning ->
                 NoiseUiState(
                     settings = settings,
@@ -55,13 +55,13 @@ constructor(private val dataStore: SettingsDataStore, private val timerManager: 
                     activeRemainingMillis = remaining,
                     totalTimerMillis = total,
                     isTimerRunning = isTimerRunning,
-                    isLoading = false
+                    isLoading = false,
                 )
             }
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5000),
-                initialValue = NoiseUiState(isLoading = true)
+                initialValue = NoiseUiState(isLoading = true),
             )
 
     private val playerListener =

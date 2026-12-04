@@ -1,5 +1,6 @@
 package io.github.amahteru.whitenoise.domain
 
+import io.github.amahteru.whitenoise.data.SettingsDataStore
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -13,11 +14,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import io.github.amahteru.whitenoise.data.SettingsDataStore
 
 enum class TimerEvent {
     TIMER_UPDATED,
-    TIMER_FINISHED
+    TIMER_FINISHED,
 }
 
 @Singleton
@@ -39,7 +39,7 @@ class TimerManager @Inject constructor(private val settingsDataStore: SettingsDa
     private val _timerEvents =
         MutableSharedFlow<TimerEvent>(
             extraBufferCapacity = 8,
-            onBufferOverflow = BufferOverflow.DROP_OLDEST
+            onBufferOverflow = BufferOverflow.DROP_OLDEST,
         )
     val timerEvents = _timerEvents.asSharedFlow()
 
@@ -144,23 +144,22 @@ class TimerManager @Inject constructor(private val settingsDataStore: SettingsDa
         endTimeMillis = endTime
         _isTimerRunning.value = true
 
-        tickerJob =
-            scope.launch {
-                var fadeTriggered = false
-                while (true) {
-                    val remaining = endTime - System.currentTimeMillis()
-                    if (remaining <= 0L) {
-                        clearTimer()
-                        _timerEvents.tryEmit(TimerEvent.TIMER_FINISHED)
-                        break
-                    }
-                    _activeRemainingMillis.value = remaining
-                    if (!fadeTriggered && remaining <= FADE_OUT_MILLIS) {
-                        fadeTriggered = true
-                        _timerEvents.tryEmit(TimerEvent.TIMER_UPDATED)
-                    }
-                    delay(TICK_MILLIS)
+        tickerJob = scope.launch {
+            var fadeTriggered = false
+            while (true) {
+                val remaining = endTime - System.currentTimeMillis()
+                if (remaining <= 0L) {
+                    clearTimer()
+                    _timerEvents.tryEmit(TimerEvent.TIMER_FINISHED)
+                    break
                 }
+                _activeRemainingMillis.value = remaining
+                if (!fadeTriggered && remaining <= FADE_OUT_MILLIS) {
+                    fadeTriggered = true
+                    _timerEvents.tryEmit(TimerEvent.TIMER_UPDATED)
+                }
+                delay(TICK_MILLIS)
             }
+        }
     }
 }

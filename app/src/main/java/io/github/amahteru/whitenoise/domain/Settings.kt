@@ -3,7 +3,7 @@ package io.github.amahteru.whitenoise.domain
 enum class ThemeMode {
     SYSTEM,
     LIGHT,
-    DARK
+    DARK,
 }
 
 data class Settings(
@@ -13,5 +13,5 @@ data class Settings(
     val sleepTimerMinutes: Int = 0,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val isSpatialAudioEnabled: Boolean = false,
-    val dailyStop: DailyStopSchedule = DailyStopSchedule()
+    val dailyStop: DailyStopSchedule = DailyStopSchedule(),
 )

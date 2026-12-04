@@ -10,6 +10,10 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.amahteru.whitenoise.domain.DailyStopSchedule
+import io.github.amahteru.whitenoise.domain.NoiseType
+import io.github.amahteru.whitenoise.domain.Settings
+import io.github.amahteru.whitenoise.domain.ThemeMode
 import java.time.DayOfWeek
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -17,10 +21,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import io.github.amahteru.whitenoise.domain.DailyStopSchedule
-import io.github.amahteru.whitenoise.domain.NoiseType
-import io.github.amahteru.whitenoise.domain.Settings
-import io.github.amahteru.whitenoise.domain.ThemeMode
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
 
@@ -57,7 +57,7 @@ class SettingsDataStore @Inject constructor(@ApplicationContext context: Context
             PersistedTimer(
                 endTime = it[TIMER_END_TIME] ?: 0L,
                 remaining = it[TIMER_REMAINING] ?: 0L,
-                total = it[TOTAL_TIMER_MILLIS] ?: 0L
+                total = it[TOTAL_TIMER_MILLIS] ?: 0L,
             )
         }
 
@@ -90,8 +90,8 @@ class SettingsDataStore @Inject constructor(@ApplicationContext context: Context
                     days =
                         this[DAILY_STOP_DAYS]?.let { mask ->
                             DayOfWeek.entries.filter { mask and (1 shl it.ordinal) != 0 }.toSet()
-                        } ?: defaultStop.days
-                )
+                        } ?: defaultStop.days,
+                ),
         )
     }
 

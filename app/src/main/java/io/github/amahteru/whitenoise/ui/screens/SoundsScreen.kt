@@ -22,7 +22,7 @@ fun SoundsScreen(
     innerPadding: PaddingValues,
     currentType: NoiseType,
     noises: List<NoiseType>,
-    onTypeSelected: (NoiseType) -> Unit
+    onTypeSelected: (NoiseType) -> Unit,
 ) {
     LazyColumn(
         contentPadding =
@@ -30,17 +30,17 @@ fun SoundsScreen(
                 start = MaterialTheme.spacing.medium,
                 end = MaterialTheme.spacing.medium,
                 top = innerPadding.calculateTopPadding() + MaterialTheme.spacing.medium,
-                bottom = innerPadding.calculateBottomPadding() + MaterialTheme.spacing.medium
+                bottom = innerPadding.calculateBottomPadding() + MaterialTheme.spacing.medium,
             ),
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
         modifier = Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         items(noises) { type ->
             NoiseCard(
                 style = type.style,
                 isSelected = type == currentType,
-                onClick = { onTypeSelected(type) }
+                onClick = { onTypeSelected(type) },
             )
         }
     }
@@ -56,7 +56,7 @@ private fun SoundsScreenPreview() {
                 innerPadding = PaddingValues(),
                 currentType = NoiseType.PINK,
                 noises = NoiseCategory.COLOR.types,
-                onTypeSelected = {}
+                onTypeSelected = {},
             )
         }
     }

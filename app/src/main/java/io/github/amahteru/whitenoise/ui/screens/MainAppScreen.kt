@@ -32,7 +32,7 @@ fun MainAppScreen(uiState: NoiseUiState, viewModel: NoiseViewModel) {
             onResult = { isGranted ->
                 hasNotificationPermission = isGranted
                 viewModel.togglePlayPause()
-            }
+            },
         )
 
     fun onPlayPauseClicked() {
@@ -68,7 +68,7 @@ fun MainAppScreen(uiState: NoiseUiState, viewModel: NoiseViewModel) {
                                 if (uiState.isPlaying) R.drawable.ic_pause
                                 else R.drawable.ic_play_arrow
                             ),
-                        contentDescription = if (uiState.isPlaying) "暂停" else "播放"
+                        contentDescription = if (uiState.isPlaying) "暂停" else "播放",
                     )
                 }
             }
@@ -81,7 +81,7 @@ fun MainAppScreen(uiState: NoiseUiState, viewModel: NoiseViewModel) {
                     },
                     label = { Text("颜色") },
                     selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 }
+                    onClick = { selectedTab = 0 },
                 )
                 NavigationBarItem(
                     icon = {
@@ -89,7 +89,7 @@ fun MainAppScreen(uiState: NoiseUiState, viewModel: NoiseViewModel) {
                     },
                     label = { Text("其他") },
                     selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 }
+                    onClick = { selectedTab = 1 },
                 )
                 NavigationBarItem(
                     icon = {
@@ -97,17 +97,18 @@ fun MainAppScreen(uiState: NoiseUiState, viewModel: NoiseViewModel) {
                     },
                     label = { Text("设置") },
                     selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 }
+                    onClick = { selectedTab = 2 },
                 )
             }
-        }
+        },
     ) { paddingValues ->
         if (selectedTab == 0 || selectedTab == 1) {
             SoundsScreen(
                 innerPadding = paddingValues,
                 currentType = uiState.settings.noiseType,
-                noises = if (selectedTab == 0) NoiseCategory.COLOR.types else NoiseCategory.OTHER.types,
-                onTypeSelected = { viewModel.setNoiseType(it) }
+                noises =
+                    if (selectedTab == 0) NoiseCategory.COLOR.types else NoiseCategory.OTHER.types,
+                onTypeSelected = { viewModel.setNoiseType(it) },
             )
         } else {
             SettingsScreen(
@@ -131,7 +132,7 @@ fun MainAppScreen(uiState: NoiseUiState, viewModel: NoiseViewModel) {
                 isSpatialAudioEnabled = uiState.settings.isSpatialAudioEnabled,
                 onSpatialAudioEnabledChanged = { viewModel.setSpatialAudioEnabled(it) },
                 dailyStop = uiState.settings.dailyStop,
-                onDailyStopChanged = { viewModel.setDailyStop(it) }
+                onDailyStopChanged = { viewModel.setDailyStop(it) },
             )
         }
     }

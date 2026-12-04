@@ -17,7 +17,7 @@ data class NoiseStyle(
     val label: String,
     @DrawableRes val icon: Int,
     val category: NoiseCategory,
-    val tint: Color? = null
+    val tint: Color? = null,
 )
 
 private fun colorNoise(label: String, tint: Long) =

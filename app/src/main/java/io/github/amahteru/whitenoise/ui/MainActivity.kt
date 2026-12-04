@@ -50,7 +50,7 @@ class MainActivity : ComponentActivity() {
                     Log.e("MainActivity", "Failed to connect to MediaController", e)
                 }
             },
-            MoreExecutors.directExecutor()
+            MoreExecutors.directExecutor(),
         )
     }
 
@@ -98,7 +98,7 @@ class MainActivity : ComponentActivity() {
             WhiteNoiseTheme(darkTheme = darkTheme) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
+                    color = MaterialTheme.colorScheme.background,
                 ) {
                     MainAppScreen(uiState = uiState, viewModel = viewModel)
                 }

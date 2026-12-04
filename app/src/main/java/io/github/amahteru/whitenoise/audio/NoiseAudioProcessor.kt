@@ -4,6 +4,9 @@ import androidx.annotation.OptIn
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
+import io.github.amahteru.whitenoise.audio.generators.NoiseGenerator
+import io.github.amahteru.whitenoise.audio.generators.NoiseGeneratorFactory
+import io.github.amahteru.whitenoise.domain.NoiseType
 import java.nio.ByteBuffer
 import kotlin.math.PI
 import kotlin.math.abs
@@ -12,9 +15,6 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.tanh
-import io.github.amahteru.whitenoise.audio.generators.NoiseGenerator
-import io.github.amahteru.whitenoise.audio.generators.NoiseGeneratorFactory
-import io.github.amahteru.whitenoise.domain.NoiseType
 
 @OptIn(UnstableApi::class)
 class NoiseAudioProcessor : BaseAudioProcessor() {

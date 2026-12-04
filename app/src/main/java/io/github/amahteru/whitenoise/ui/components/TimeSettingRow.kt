@@ -12,13 +12,13 @@ fun TimeSettingRow(
     title: String,
     summary: String,
     time: LocalTime,
-    onTimeSelected: (LocalTime) -> Unit
+    onTimeSelected: (LocalTime) -> Unit,
 ) {
     var showPicker by remember { mutableStateOf(false) }
     ListItem(
         supportingContent = { Text(summary) },
         leadingContent = { Icon(painterResource(icon), contentDescription = null) },
-        trailingContent = { OutlinedButton(onClick = { showPicker = true }) { Text("设定时间") } }
+        trailingContent = { OutlinedButton(onClick = { showPicker = true }) { Text("设定时间") } },
     ) {
         Text(title)
     }
@@ -29,7 +29,7 @@ fun TimeSettingRow(
             onConfirm = {
                 onTimeSelected(it)
                 showPicker = false
-            }
+            },
         )
     }
 }
@@ -39,13 +39,13 @@ fun TimeSettingRow(
 private fun ClockTimePickerDialog(
     initial: LocalTime,
     onDismiss: () -> Unit,
-    onConfirm: (LocalTime) -> Unit
+    onConfirm: (LocalTime) -> Unit,
 ) {
     val state =
         rememberTimePickerState(
             initialHour = initial.hour,
             initialMinute = initial.minute,
-            is24Hour = true
+            is24Hour = true,
         )
     var displayMode by remember { mutableStateOf(TimePickerDisplayMode.Picker) }
     TimePickerDialog(
@@ -55,11 +55,10 @@ private fun ClockTimePickerDialog(
             TimePickerDialogDefaults.DisplayModeToggle(
                 onDisplayModeChange = {
                     displayMode =
-                        if (displayMode == TimePickerDisplayMode.Picker)
-                            TimePickerDisplayMode.Input
+                        if (displayMode == TimePickerDisplayMode.Picker) TimePickerDisplayMode.Input
                         else TimePickerDisplayMode.Picker
                 },
-                displayMode = displayMode
+                displayMode = displayMode,
             )
         },
         confirmButton = {
@@ -67,7 +66,7 @@ private fun ClockTimePickerDialog(
                 Text("确定")
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
     ) {
         if (displayMode == TimePickerDisplayMode.Picker) {
             TimePicker(state = state)

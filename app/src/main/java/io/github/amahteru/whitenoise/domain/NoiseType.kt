@@ -20,5 +20,5 @@ enum class NoiseType {
     AIRPLANE_CABIN,
     HEARTBEAT,
     RAIN,
-    CAMPFIRE
+    CAMPFIRE,
 }

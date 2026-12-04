@@ -8,7 +8,7 @@ import java.time.ZoneId
 data class DailyStopSchedule(
     val enabled: Boolean = false,
     val minuteOfDay: Int = 7 * 60,
-    val days: Set<DayOfWeek> = DayOfWeek.entries.take(5).toSet()
+    val days: Set<DayOfWeek> = DayOfWeek.entries.take(5).toSet(),
 ) {
     val hour: Int
         get() = minuteOfDay / 60

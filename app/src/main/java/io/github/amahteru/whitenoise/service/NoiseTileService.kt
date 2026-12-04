@@ -35,7 +35,7 @@ class NoiseTileService : TileService() {
                     Log.e("NoiseTileService", "Failed to connect to MediaController", e)
                 }
             },
-            MoreExecutors.directExecutor()
+            MoreExecutors.directExecutor(),
         )
     }
 
@@ -65,7 +65,7 @@ class NoiseTileService : TileService() {
                         togglePlay(futureController)
                     }
                 },
-                MoreExecutors.directExecutor()
+                MoreExecutors.directExecutor(),
             )
         }
     }

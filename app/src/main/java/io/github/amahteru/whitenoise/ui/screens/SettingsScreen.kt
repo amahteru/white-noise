@@ -9,14 +9,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.tooling.preview.Preview
-import java.time.DayOfWeek
-import java.time.Duration
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.LocalTime
-import java.time.ZoneId
-import kotlin.math.roundToInt
 import io.github.amahteru.whitenoise.R
 import io.github.amahteru.whitenoise.domain.DailyStopSchedule
 import io.github.amahteru.whitenoise.domain.ThemeMode
@@ -26,6 +18,14 @@ import io.github.amahteru.whitenoise.ui.components.SwitchSettingRow
 import io.github.amahteru.whitenoise.ui.components.TimeSettingRow
 import io.github.amahteru.whitenoise.ui.theme.WhiteNoiseTheme
 import io.github.amahteru.whitenoise.ui.theme.spacing
+import java.time.DayOfWeek
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+import kotlin.math.roundToInt
 
 private const val MAX_SLEEP_TIMER_MINUTES = 120
 private const val SLEEP_TIMER_STEP_MINUTES = 10
@@ -53,7 +53,7 @@ fun SettingsScreen(
     isSpatialAudioEnabled: Boolean,
     onSpatialAudioEnabledChanged: (Boolean) -> Unit,
     dailyStop: DailyStopSchedule,
-    onDailyStopChanged: (DailyStopSchedule) -> Unit
+    onDailyStopChanged: (DailyStopSchedule) -> Unit,
 ) {
     Column(
         modifier =
@@ -61,7 +61,8 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(
                     top = innerPadding.calculateTopPadding() + MaterialTheme.spacing.medium,
-                    bottom = innerPadding.calculateBottomPadding() + MaterialTheme.spacing.extraLarge
+                    bottom =
+                        innerPadding.calculateBottomPadding() + MaterialTheme.spacing.extraLarge,
                 )
     ) {
         SectionHeader("音频控制")
@@ -71,7 +72,7 @@ fun SettingsScreen(
             value = volume,
             onValueChange = onVolumePreview,
             onValueCommitted = onVolumeChanged,
-            valueRange = 0f..1f
+            valueRange = 0f..1f,
         )
         SliderSettingRow(
             icon = R.drawable.ic_tune,
@@ -81,7 +82,7 @@ fun SettingsScreen(
             onValueCommitted = onBalanceChanged,
             valueRange = -1f..1f,
             labels = listOf("偏左", "居中", "偏右"),
-            steps = 9
+            steps = 9,
         )
 
         SectionDivider()
@@ -95,7 +96,7 @@ fun SettingsScreen(
             onValueCommitted = { onSleepTimerChanged(it.roundToInt()) },
             valueRange = 0f..MAX_SLEEP_TIMER_MINUTES.toFloat(),
             labels = listOf(0, MAX_SLEEP_TIMER_MINUTES / 2, MAX_SLEEP_TIMER_MINUTES).map { "$it" },
-            steps = MAX_SLEEP_TIMER_MINUTES / SLEEP_TIMER_STEP_MINUTES - 1
+            steps = MAX_SLEEP_TIMER_MINUTES / SLEEP_TIMER_STEP_MINUTES - 1,
         )
         val hasTimer = isTimerRunning || remainingTimeMillis > 0L
         val stopTime =
@@ -109,7 +110,7 @@ fun SettingsScreen(
             title = "指定时间关闭",
             summary = "将在 ${stopTime.format()} 自动关闭",
             time = stopTime,
-            onTimeSelected = { onSleepTimerChanged(minutesUntil(it)) }
+            onTimeSelected = { onSleepTimerChanged(minutesUntil(it)) },
         )
         SleepTimerControls(
             isTimerRunning = isTimerRunning,
@@ -118,7 +119,7 @@ fun SettingsScreen(
             totalTimeMillis = totalTimeMillis,
             onStart = onStartTimer,
             onPause = onPauseTimer,
-            onCancel = onCancelTimer
+            onCancel = onCancelTimer,
         )
 
         SectionDivider()
@@ -128,7 +129,7 @@ fun SettingsScreen(
             title = "启用每日定时关闭",
             summary = dailyStopSummary(dailyStop),
             checked = dailyStop.enabled,
-            onCheckedChange = { onDailyStopChanged(dailyStop.copy(enabled = it)) }
+            onCheckedChange = { onDailyStopChanged(dailyStop.copy(enabled = it)) },
         )
         val dailyStopTime = LocalTime.of(dailyStop.hour, dailyStop.minute)
         TimeSettingRow(
@@ -138,7 +139,7 @@ fun SettingsScreen(
             time = dailyStopTime,
             onTimeSelected = {
                 onDailyStopChanged(dailyStop.copy(minuteOfDay = it.hour * 60 + it.minute))
-            }
+            },
         )
         MultiChoiceSegmentedButtonRow(
             modifier =
@@ -146,7 +147,7 @@ fun SettingsScreen(
                     .padding(
                         start = MaterialTheme.spacing.medium,
                         end = MaterialTheme.spacing.medium,
-                        top = MaterialTheme.spacing.small
+                        top = MaterialTheme.spacing.small,
                     )
         ) {
             DayOfWeek.entries.forEachIndexed { index, day ->
@@ -157,7 +158,7 @@ fun SettingsScreen(
                         onDailyStopChanged(dailyStop.copy(days = days))
                     },
                     shape = SegmentedButtonDefaults.itemShape(index, DayOfWeek.entries.size),
-                    icon = {}
+                    icon = {},
                 ) {
                     Text(day.label)
                 }
@@ -170,7 +171,7 @@ fun SettingsScreen(
             icon = R.drawable.ic_surround_sound,
             title = "3D 空间音频 (双耳渲染)",
             checked = isSpatialAudioEnabled,
-            onCheckedChange = onSpatialAudioEnabledChanged
+            onCheckedChange = onSpatialAudioEnabledChanged,
         )
 
         SectionDivider()
@@ -181,14 +182,14 @@ fun SettingsScreen(
                     .padding(
                         start = MaterialTheme.spacing.medium,
                         end = MaterialTheme.spacing.medium,
-                        top = MaterialTheme.spacing.small
+                        top = MaterialTheme.spacing.small,
                     )
         ) {
             ThemeMode.entries.forEachIndexed { index, mode ->
                 SegmentedButton(
                     selected = themeMode == mode,
                     onClick = { onThemeModeChanged(mode) },
-                    shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size)
+                    shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
                 ) {
                     Text(mode.label)
                 }
@@ -210,25 +211,25 @@ private fun SleepTimerControls(
     totalTimeMillis: Long,
     onStart: () -> Unit,
     onPause: () -> Unit,
-    onCancel: () -> Unit
+    onCancel: () -> Unit,
 ) {
     val isPaused = !isTimerRunning && remainingTimeMillis > 0L
     Column(modifier = Modifier.padding(horizontal = MaterialTheme.spacing.medium)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = MaterialTheme.spacing.medium),
-            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium)
+            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
         ) {
             Button(
                 onClick = onStart,
                 enabled = !isTimerRunning && canStart,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
             ) {
                 Text(if (isPaused) "继续" else "开始")
             }
             OutlinedButton(
                 onClick = if (isPaused) onCancel else onPause,
                 enabled = isTimerRunning || isPaused,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
             ) {
                 Text(if (isPaused) "取消" else "暂停")
             }
@@ -240,18 +241,18 @@ private fun SleepTimerControls(
             val remaining = Duration.ofMillis(remainingTimeMillis)
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = MaterialTheme.spacing.medium),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
                     "剩余时间: %02d:%02d".format(remaining.toMinutes(), remaining.toSecondsPart()),
-                    style = MaterialTheme.typography.bodyMedium
+                    style = MaterialTheme.typography.bodyMedium,
                 )
                 Text("${(progress * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium)
             }
             LinearProgressIndicator(
                 progress = { progress },
                 modifier = Modifier.fillMaxWidth().padding(top = MaterialTheme.spacing.small),
-                strokeCap = StrokeCap.Round
+                strokeCap = StrokeCap.Round,
             )
         }
     }
@@ -296,7 +297,7 @@ private fun dailyStopSummary(schedule: DailyStopSchedule): String {
     name = "Dark",
     showBackground = true,
     heightDp = 1400,
-    uiMode = Configuration.UI_MODE_NIGHT_YES
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
 )
 @Composable
 private fun SettingsScreenPreview() {
@@ -323,7 +324,7 @@ private fun SettingsScreenPreview() {
                 isSpatialAudioEnabled = true,
                 onSpatialAudioEnabledChanged = {},
                 dailyStop = DailyStopSchedule(enabled = true),
-                onDailyStopChanged = {}
+                onDailyStopChanged = {},
             )
         }
     }

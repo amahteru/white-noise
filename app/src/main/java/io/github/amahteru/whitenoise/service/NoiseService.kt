@@ -6,10 +6,10 @@ import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Bundle
 import android.os.SystemClock
+import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
-import androidx.annotation.OptIn
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -25,6 +25,11 @@ import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.AndroidEntryPoint
+import io.github.amahteru.whitenoise.audio.NoiseAudioProcessor
+import io.github.amahteru.whitenoise.data.SettingsDataStore
+import io.github.amahteru.whitenoise.domain.Settings
+import io.github.amahteru.whitenoise.domain.TimerEvent
+import io.github.amahteru.whitenoise.domain.TimerManager
 import javax.inject.Inject
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -38,11 +43,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import io.github.amahteru.whitenoise.audio.NoiseAudioProcessor
-import io.github.amahteru.whitenoise.data.SettingsDataStore
-import io.github.amahteru.whitenoise.domain.Settings
-import io.github.amahteru.whitenoise.domain.TimerEvent
-import io.github.amahteru.whitenoise.domain.TimerManager
 
 fun MediaController.sendFadePlayPause(play: Boolean) {
     val action = if (play) NoiseService.PLAY_WITH_FADE else NoiseService.PAUSE_WITH_FADE
@@ -52,7 +52,7 @@ fun MediaController.sendFadePlayPause(play: Boolean) {
 fun MediaController.sendLiveValue(action: String, value: Float) {
     sendCustomCommand(
         SessionCommand(action, Bundle.EMPTY),
-        Bundle().apply { putFloat(NoiseService.EXTRA_VALUE, value) }
+        Bundle().apply { putFloat(NoiseService.EXTRA_VALUE, value) },
     )
 }
 
@@ -85,7 +85,7 @@ class NoiseService : MediaSessionService() {
                 AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
                 AudioDeviceInfo.TYPE_USB_HEADSET,
                 AudioDeviceInfo.TYPE_HEARING_AID,
-                AudioDeviceInfo.TYPE_BLE_HEADSET
+                AudioDeviceInfo.TYPE_BLE_HEADSET,
             )
     }
 
@@ -99,14 +99,13 @@ class NoiseService : MediaSessionService() {
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val playerReady = CompletableDeferred<Unit>()
     private val audioManager by lazy { getSystemService(AudioManager::class.java) }
-    private val modeListener =
-        AudioManager.OnModeChangedListener { mode ->
-            handleCallState(
-                mode == AudioManager.MODE_IN_CALL ||
-                    mode == AudioManager.MODE_RINGTONE ||
-                    mode == AudioManager.MODE_IN_COMMUNICATION
-            )
-        }
+    private val modeListener = AudioManager.OnModeChangedListener { mode ->
+        handleCallState(
+            mode == AudioManager.MODE_IN_CALL ||
+                mode == AudioManager.MODE_RINGTONE ||
+                mode == AudioManager.MODE_IN_COMMUNICATION
+        )
+    }
     private var isPausedByCall = false
     private var isPausedByDeviceDisconnect = false
     private var deviceDisconnectedAt = 0L
@@ -122,16 +121,15 @@ class NoiseService : MediaSessionService() {
                 if (elapsed > RESUME_AFTER_DISCONNECT_WINDOW_MILLIS) return
 
                 fadeJob?.cancel()
-                fadeJob =
-                    serviceScope.launch {
-                        delay(DEVICE_SETTLE_MILLIS)
-                        val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-                        if (outputs.any { it.isExternal() }) {
-                            resumePlaybackWithFade()
-                        } else {
-                            isPausedByDeviceDisconnect = true
-                        }
+                fadeJob = serviceScope.launch {
+                    delay(DEVICE_SETTLE_MILLIS)
+                    val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+                    if (outputs.any { it.isExternal() }) {
+                        resumePlaybackWithFade()
+                    } else {
+                        isPausedByDeviceDisconnect = true
                     }
+                }
             }
         }
 
@@ -145,7 +143,7 @@ class NoiseService : MediaSessionService() {
                 override fun buildAudioSink(
                     context: Context,
                     enableFloatOutput: Boolean,
-                    enableAudioTrackPlaybackParams: Boolean
+                    enableAudioTrackPlaybackParams: Boolean,
                 ): AudioSink =
                     DefaultAudioSink.Builder(context)
                         .setAudioProcessors(arrayOf(noiseProcessor))
@@ -159,7 +157,7 @@ class NoiseService : MediaSessionService() {
                         .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
                         .setUsage(C.USAGE_MEDIA)
                         .build(),
-                    false
+                    false,
                 )
                 .setHandleAudioBecomingNoisy(true)
                 .setWakeMode(C.WAKE_MODE_LOCAL)
@@ -189,12 +187,14 @@ class NoiseService : MediaSessionService() {
             object : MediaSession.Callback {
                 override fun onConnect(
                     session: MediaSession,
-                    controller: MediaSession.ControllerInfo
+                    controller: MediaSession.ControllerInfo,
                 ): MediaSession.ConnectionResult {
                     val availableCommands =
                         MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
                             .buildUpon()
-                            .apply { CUSTOM_ACTIONS.forEach { add(SessionCommand(it, Bundle.EMPTY)) } }
+                            .apply {
+                                CUSTOM_ACTIONS.forEach { add(SessionCommand(it, Bundle.EMPTY)) }
+                            }
                             .build()
                     return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
                         .setAvailableSessionCommands(availableCommands)
@@ -205,7 +205,7 @@ class NoiseService : MediaSessionService() {
                     session: MediaSession,
                     controller: MediaSession.ControllerInfo,
                     customCommand: SessionCommand,
-                    args: Bundle
+                    args: Bundle,
                 ): ListenableFuture<SessionResult> {
                     when (customCommand.customAction) {
                         PLAY_WITH_FADE -> resumePlaybackWithFade()
@@ -255,7 +255,9 @@ class NoiseService : MediaSessionService() {
                 noiseProcessor.noiseType = it
             }
             applySetting(Settings::balance) { noiseProcessor.balance = it }
-            applySetting(Settings::isSpatialAudioEnabled) { noiseProcessor.isSpatialAudioEnabled = it }
+            applySetting(Settings::isSpatialAudioEnabled) {
+                noiseProcessor.isSpatialAudioEnabled = it
+            }
 
             launch {
                 timerManager.timerEvents.collect { event ->
@@ -272,23 +274,31 @@ class NoiseService : MediaSessionService() {
             }
 
             launch {
-                settings.map { it.dailyStop }.distinctUntilChanged().collectLatest { schedule ->
-                    var handledStopAt = 0L
-                    while (true) {
-                        val now = System.currentTimeMillis()
-                        val stopAt = schedule.nextStopAt(now) ?: break
-                        val untilStop = stopAt - now
-                        if (
-                            untilStop <= TimerManager.FADE_OUT_MILLIS &&
-                                stopAt != handledStopAt &&
-                                player.isPlaying
-                        ) {
-                            handledStopAt = stopAt
-                            stopAtScheduledTime(untilStop)
+                settings
+                    .map { it.dailyStop }
+                    .distinctUntilChanged()
+                    .collectLatest { schedule ->
+                        var handledStopAt = 0L
+                        while (true) {
+                            val now = System.currentTimeMillis()
+                            val stopAt = schedule.nextStopAt(now) ?: break
+                            val untilStop = stopAt - now
+                            if (
+                                untilStop <= TimerManager.FADE_OUT_MILLIS &&
+                                    stopAt != handledStopAt &&
+                                    player.isPlaying
+                            ) {
+                                handledStopAt = stopAt
+                                stopAtScheduledTime(untilStop)
+                            }
+                            delay(
+                                (untilStop - TimerManager.FADE_OUT_MILLIS).coerceIn(
+                                    DAILY_STOP_MIN_POLL_MILLIS,
+                                    DAILY_STOP_MAX_POLL_MILLIS,
+                                )
+                            )
                         }
-                        delay((untilStop - TimerManager.FADE_OUT_MILLIS).coerceIn(DAILY_STOP_MIN_POLL_MILLIS, DAILY_STOP_MAX_POLL_MILLIS))
                     }
-                }
             }
         }
 
@@ -316,12 +326,11 @@ class NoiseService : MediaSessionService() {
         isPausedByCall = pausedByCall
         if (!pausedByCall) isPausedByDeviceDisconnect = false
         isPausing = true
-        fadeJob =
-            serviceScope.launch {
-                rampVolume(FADE_OUT_MILLIS, target = { 0f })
-                player.pause()
-                isPausing = false
-            }
+        fadeJob = serviceScope.launch {
+            rampVolume(FADE_OUT_MILLIS, target = { 0f })
+            player.pause()
+            isPausing = false
+        }
     }
 
     private fun resumePlaybackWithFade() {
@@ -332,22 +341,21 @@ class NoiseService : MediaSessionService() {
             fadeJob = serviceScope.launch { followTimerVolume() }
             return
         }
-        fadeJob =
-            serviceScope.launch {
-                playerReady.await()
-                player.volume = 0f
-                flushPlayerBuffer()
-                if (
-                    player.playbackState == Player.STATE_IDLE ||
-                        player.playbackState == Player.STATE_ENDED ||
-                        player.playerError != null
-                ) {
-                    player.prepare()
-                }
-                player.play()
-                isPausedByCall = false
-                followTimerVolume()
+        fadeJob = serviceScope.launch {
+            playerReady.await()
+            player.volume = 0f
+            flushPlayerBuffer()
+            if (
+                player.playbackState == Player.STATE_IDLE ||
+                    player.playbackState == Player.STATE_ENDED ||
+                    player.playerError != null
+            ) {
+                player.prepare()
             }
+            player.play()
+            isPausedByCall = false
+            followTimerVolume()
+        }
     }
 
     private fun stopAtScheduledTime(untilStop: Long) {
@@ -361,8 +369,10 @@ class NoiseService : MediaSessionService() {
 
     private fun timerVolume(): Float {
         if (!timerManager.isTimerRunning.value) return 1f
-        return (timerManager.currentRemainingMillis().toFloat() / fadeWindowMillis())
-            .coerceIn(0f, 1f)
+        return (timerManager.currentRemainingMillis().toFloat() / fadeWindowMillis()).coerceIn(
+            0f,
+            1f,
+        )
     }
 
     private fun isInTimerFade(): Boolean =
@@ -380,12 +390,13 @@ class NoiseService : MediaSessionService() {
     private suspend fun rampVolume(
         durationMs: Long,
         target: () -> Float,
-        holdWhile: () -> Boolean = { false }
+        holdWhile: () -> Boolean = { false },
     ) {
         val from = player.volume
         val start = SystemClock.uptimeMillis()
         while (true) {
-            val ramp = ((SystemClock.uptimeMillis() - start).toFloat() / durationMs).coerceIn(0f, 1f)
+            val ramp =
+                ((SystemClock.uptimeMillis() - start).toFloat() / durationMs).coerceIn(0f, 1f)
             player.volume = from + (target() - from) * ramp
             if (ramp >= 1f && !holdWhile()) return
             delay(VOLUME_STEP_MILLIS)

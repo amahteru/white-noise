@@ -14,14 +14,14 @@ fun SwitchSettingRow(
     title: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    summary: String? = null
+    summary: String? = null,
 ) {
     ListItem(
         checked = checked,
         onCheckedChange = onCheckedChange,
         supportingContent = summary?.let { { Text(it) } },
         leadingContent = { Icon(painterResource(icon), contentDescription = null) },
-        trailingContent = { Switch(checked = checked, onCheckedChange = null) }
+        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
     ) {
         Text(title)
     }
