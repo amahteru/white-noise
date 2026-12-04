@@ -27,7 +27,7 @@ internal class HeartbeatGenerator(private val sampleRate: Double) : NoiseGenerat
             envelope = pulse(p) * 0.8
             hz = 55.0 - p * 15.0
         }
-        outL = (sin(2.0 * PI * tone.next(hz / sampleRate)) * envelope * 0.85).toFloat()
+        outL = (sin(2.0 * PI * tone.next(hz / sampleRate)) * envelope * 0.75).toFloat()
         outR = outL
     }
 }

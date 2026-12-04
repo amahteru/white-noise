@@ -11,7 +11,7 @@ internal class IsochronicTonesGenerator(sampleRate: Double) : NoiseGenerator() {
 
     override fun process(whiteL: Float, whiteR: Float) {
         val envelope = smoothWave(pulse.next())
-        outL = (carrier.next() * 0.42 * envelope).toFloat()
+        outL = (carrier.next() * 0.326 * envelope).toFloat()
         outR = outL
     }
 }

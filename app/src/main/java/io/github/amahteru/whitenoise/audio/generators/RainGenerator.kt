@@ -36,7 +36,7 @@ internal class RainGenerator(sampleRate: Double) : NoiseGenerator() {
         sizzleR.process(inR, sizzleCoefficient)
 
         val swell = 0.85 + gustLevel * 0.15
-        outL = ((rumbleL.lowpass * 1.2 + sizzleL.highpass * 0.3) * swell).toFloat().coerceIn(-1f, 1f)
-        outR = ((rumbleR.lowpass * 1.2 + sizzleR.highpass * 0.3) * swell).toFloat().coerceIn(-1f, 1f)
+        outL = ((rumbleL.lowpass * 1.32 + sizzleL.highpass * 0.331) * swell).toFloat()
+        outR = ((rumbleR.lowpass * 1.32 + sizzleR.highpass * 0.331) * swell).toFloat()
     }
 }

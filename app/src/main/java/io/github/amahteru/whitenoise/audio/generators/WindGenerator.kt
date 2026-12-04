@@ -22,7 +22,7 @@ internal class WindGenerator(sampleRate: Double) : NoiseGenerator() {
         val coefficient = 2.0 * cutoff * piOverSampleRate
         left.process(whiteL.toDouble(), coefficient)
         right.process(whiteR.toDouble(), coefficient)
-        outL = (left.lowpass * 4.1).toFloat()
-        outR = (right.lowpass * 4.1).toFloat()
+        outL = (left.lowpass * 4.07).toFloat()
+        outR = (right.lowpass * 4.07).toFloat()
     }
 }

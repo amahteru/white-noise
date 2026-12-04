@@ -61,8 +61,8 @@ internal class CampfireGenerator(sampleRate: Double) : NoiseGenerator() {
         crackleL.process(crackleEnvL * (wL * 0.6 + bL * 0.4), crackleCoefficient)
         crackleR.process(crackleEnvR * (wR * 0.6 + bR * 0.4), crackleCoefficient)
 
-        outL = (rumbleL.lowpass + crackleL.lowpass * 0.4).toFloat().coerceIn(-1f, 1f)
-        outR = (rumbleR.lowpass + crackleR.lowpass * 0.4).toFloat().coerceIn(-1f, 1f)
+        outL = (rumbleL.lowpass + crackleL.lowpass * 0.4).toFloat()
+        outR = (rumbleR.lowpass + crackleR.lowpass * 0.4).toFloat()
     }
 
     private companion object {

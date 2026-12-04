@@ -14,8 +14,8 @@ internal class WombSoundsGenerator(sampleRate: Double) : NoiseGenerator() {
     override fun process(whiteL: Float, whiteR: Float) {
         heartbeat.process(whiteL, whiteR)
         fluid.process(whiteL, whiteR)
-        val fluidGain = 0.6f * (0.6 + 0.4 * smoothWave(breath.next())).toFloat()
-        outL = heartbeat.outL * 0.7f + fluid.outL * fluidGain
-        outR = heartbeat.outR * 0.7f + fluid.outR * fluidGain
+        val fluidGain = 0.703f * (0.6 + 0.4 * smoothWave(breath.next())).toFloat()
+        outL = heartbeat.outL * 0.793f + fluid.outL * fluidGain
+        outR = heartbeat.outR * 0.793f + fluid.outR * fluidGain
     }
 }

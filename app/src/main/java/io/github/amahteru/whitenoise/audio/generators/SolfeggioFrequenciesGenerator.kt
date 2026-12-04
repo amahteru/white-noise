@@ -6,7 +6,7 @@ internal class SolfeggioFrequenciesGenerator(sampleRate: Double) : NoiseGenerato
     override fun reset() = tone.reset()
 
     override fun process(whiteL: Float, whiteR: Float) {
-        outL = (tone.next() * 0.25).toFloat()
+        outL = (tone.next() * 0.191).toFloat()
         outR = outL
     }
 }

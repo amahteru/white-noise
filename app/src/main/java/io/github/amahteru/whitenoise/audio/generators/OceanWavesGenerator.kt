@@ -36,7 +36,7 @@ internal class OceanWavesGenerator(private val sampleRate: Double) : NoiseGenera
         val previous = wave.phase
         val phase = wave.next(increment)
         if (phase < previous) nextWave()
-        val gain = ((envelope(phase) * 0.9 + 0.1) * amplitude * 1.7).toFloat()
+        val gain = ((envelope(phase) * 0.9 + 0.1) * amplitude * 1.78).toFloat()
         outL = pink.outL * gain
         outR = pink.outR * gain
     }
