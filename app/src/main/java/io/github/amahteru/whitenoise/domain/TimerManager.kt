@@ -37,139 +37,129 @@ class TimerManager @Inject constructor(private val settingsDataStore: SettingsDa
     val isTimerRunning = _isTimerRunning.asStateFlow()
 
     private val _timerEvents =
-        MutableSharedFlow<TimerEvent>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+        MutableSharedFlow<TimerEvent>(
+            extraBufferCapacity = 8,
+            onBufferOverflow = BufferOverflow.DROP_OLDEST
+        )
     val timerEvents = _timerEvents.asSharedFlow()
 
-    private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+    private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
     private var tickerJob: Job? = null
+    private var endTimeMillis = 0L
 
-    @Volatile private var endTimeMillis = 0L
+    init {
+        scope.launch { restore() }
+    }
 
     fun currentRemainingMillis(): Long {
         if (!_isTimerRunning.value) return _activeRemainingMillis.value
         return (endTimeMillis - System.currentTimeMillis()).coerceAtLeast(0L)
     }
 
-    init {
-        scope.launch {
-            val total = settingsDataStore.totalTimerMillisFlow.first()
-            if (total > 0L) {
-                _totalTimerMillis.value = total
-            }
+    fun startTimer(durationMs: Long) = start(durationMs, keepTotal = false)
 
-            val endTime = settingsDataStore.timerEndTimeFlow.first()
-            if (endTime > 0L) {
-                val remaining = endTime - System.currentTimeMillis()
-                if (remaining > 0) {
-                    startTicker(remaining, endTime)
-                } else {
-                    clearTimer()
-                }
-            } else {
-                val remaining = settingsDataStore.timerRemainingFlow.first()
-                if (remaining > 0L) {
-                    _activeRemainingMillis.value = remaining
-                } else {
-                    _totalTimerMillis.value = 0L
-                }
-            }
+    fun startOrResume(durationMs: Long) {
+        if (_isTimerRunning.value) return
+        val pausedRemaining = _activeRemainingMillis.value
+        if (pausedRemaining > 0L) {
+            start(pausedRemaining, keepTotal = true)
+        } else {
+            start(durationMs, keepTotal = false)
         }
     }
 
-    fun startTimer(durationMs: Long, isResume: Boolean = false) {
-        if (durationMs <= 0) return
-
-        scope.launch {
-            var newTotal: Long? = null
-            if (!isResume || _totalTimerMillis.value <= 0L) {
-                _totalTimerMillis.value = durationMs
-                newTotal = durationMs
-            }
-            val endTime = System.currentTimeMillis() + durationMs
-
-            settingsDataStore.saveTimerState(
-                endTime = endTime,
-                remaining = 0L,
-                totalMillis = newTotal
-            )
-
-            startTicker(durationMs, endTime)
-            _timerEvents.tryEmit(TimerEvent.TIMER_UPDATED)
+    fun setDuration(durationMs: Long) {
+        val hasTimer = _isTimerRunning.value || _activeRemainingMillis.value > 0L
+        when {
+            !hasTimer -> Unit
+            durationMs <= 0L -> cancelTimer()
+            _isTimerRunning.value -> start(durationMs, keepTotal = false)
+            else -> setPausedDuration(durationMs)
         }
     }
 
     fun pauseTimer() {
+        if (!_isTimerRunning.value) return
         tickerJob?.cancel()
-
-        scope.launch {
-            val remaining = _activeRemainingMillis.value
-            _isTimerRunning.value = false
-
-            settingsDataStore.saveTimerState(endTime = 0L, remaining = remaining.coerceAtLeast(0L))
-
-            _timerEvents.tryEmit(TimerEvent.TIMER_UPDATED)
-        }
-    }
-
-    fun setPausedDuration(durationMs: Long) {
-        if (durationMs <= 0) {
-            cancelTimer()
-            return
-        }
-        _totalTimerMillis.value = durationMs
-        _activeRemainingMillis.value = durationMs
-
-        scope.launch {
-            settingsDataStore.saveTimerState(
-                endTime = 0L,
-                remaining = durationMs,
-                totalMillis = durationMs
-            )
-        }
+        val remaining = currentRemainingMillis()
+        _isTimerRunning.value = false
+        _activeRemainingMillis.value = remaining
+        persist(endTime = 0L, remaining = remaining)
+        _timerEvents.tryEmit(TimerEvent.TIMER_UPDATED)
     }
 
     fun cancelTimer() {
         tickerJob?.cancel()
-
-        scope.launch {
-            clearTimer()
-            _timerEvents.tryEmit(TimerEvent.TIMER_UPDATED)
-        }
+        clearTimer()
+        _timerEvents.tryEmit(TimerEvent.TIMER_UPDATED)
     }
 
-    private suspend fun clearTimer() {
+    private fun start(durationMs: Long, keepTotal: Boolean) {
+        if (durationMs <= 0L) return
+        val newTotal = if (keepTotal && _totalTimerMillis.value > 0L) null else durationMs
+        newTotal?.let { _totalTimerMillis.value = it }
+        val endTime = System.currentTimeMillis() + durationMs
+        startTicker(endTime)
+        persist(endTime = endTime, remaining = 0L, totalMillis = newTotal)
+        _timerEvents.tryEmit(TimerEvent.TIMER_UPDATED)
+    }
+
+    private fun setPausedDuration(durationMs: Long) {
+        _totalTimerMillis.value = durationMs
+        _activeRemainingMillis.value = durationMs
+        persist(endTime = 0L, remaining = durationMs, totalMillis = durationMs)
+    }
+
+    private fun clearTimer() {
         _activeRemainingMillis.value = 0L
         _totalTimerMillis.value = 0L
         _isTimerRunning.value = false
-        settingsDataStore.saveTimerState(endTime = 0L, remaining = 0L, totalMillis = 0L)
+        persist(endTime = 0L, remaining = 0L, totalMillis = 0L)
     }
 
-    private fun startTicker(durationMs: Long, endTime: Long) {
+    private fun persist(endTime: Long, remaining: Long, totalMillis: Long? = null) {
+        scope.launch { settingsDataStore.saveTimerState(endTime, remaining, totalMillis) }
+    }
+
+    private suspend fun restore() {
+        val total = settingsDataStore.totalTimerMillisFlow.first()
+        val endTime = settingsDataStore.timerEndTimeFlow.first()
+        val remaining = settingsDataStore.timerRemainingFlow.first()
+
+        if (_isTimerRunning.value || _totalTimerMillis.value > 0L) return
+
+        when {
+            endTime > System.currentTimeMillis() -> {
+                _totalTimerMillis.value = total
+                startTicker(endTime)
+            }
+            endTime > 0L -> clearTimer()
+            remaining > 0L -> {
+                _totalTimerMillis.value = total
+                _activeRemainingMillis.value = remaining
+            }
+        }
+    }
+
+    private fun startTicker(endTime: Long) {
         tickerJob?.cancel()
         endTimeMillis = endTime
         _isTimerRunning.value = true
-        _activeRemainingMillis.value = durationMs
 
         tickerJob =
             scope.launch {
                 var fadeTriggered = false
-
                 while (true) {
                     val remaining = endTime - System.currentTimeMillis()
-
-                    if (remaining > 0) {
-                        _activeRemainingMillis.value = remaining
-                    }
-
-                    if (remaining <= FADE_OUT_MILLIS && !fadeTriggered) {
-                        fadeTriggered = true
-                        _timerEvents.tryEmit(TimerEvent.TIMER_UPDATED)
-                    }
-
-                    if (remaining <= 0) {
+                    if (remaining <= 0L) {
                         clearTimer()
                         _timerEvents.tryEmit(TimerEvent.TIMER_FINISHED)
                         break
+                    }
+                    _activeRemainingMillis.value = remaining
+                    if (!fadeTriggered && remaining <= FADE_OUT_MILLIS) {
+                        fadeTriggered = true
+                        _timerEvents.tryEmit(TimerEvent.TIMER_UPDATED)
                     }
                     delay(1000)
                 }

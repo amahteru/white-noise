@@ -2,6 +2,7 @@ package io.github.amahteru.whitenoise.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -86,13 +87,22 @@ constructor(private val dataStore: SettingsDataStore, private val timerManager: 
                 initialValue = NoiseUiState(isLoading = true)
             )
 
+    private val playerListener =
+        object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                _isPlaying.value = isPlaying
+            }
+        }
+
     fun setMediaController(controller: MediaController?) {
+        mediaController?.removeListener(playerListener)
         mediaController = controller
-        updatePlaybackState()
+        controller?.addListener(playerListener)
+        _isPlaying.value = controller?.isPlaying == true
     }
 
-    fun updatePlaybackState() {
-        _isPlaying.value = mediaController?.isPlaying == true
+    override fun onCleared() {
+        setMediaController(null)
     }
 
     fun togglePlayPause() {
@@ -125,19 +135,8 @@ constructor(private val dataStore: SettingsDataStore, private val timerManager: 
     }
 
     fun setSleepTimerMinutes(minutes: Int) {
-        viewModelScope.launch {
-            dataStore.saveSleepTimer(minutes)
-            val totalMillis = minutes * 60000L
-            if (timerManager.isTimerRunning.value) {
-                if (totalMillis > 0) {
-                    timerManager.startTimer(totalMillis, isResume = false)
-                } else {
-                    timerManager.pauseTimer()
-                }
-            } else if (timerManager.activeRemainingMillis.value > 0L) {
-                timerManager.setPausedDuration(totalMillis)
-            }
-        }
+        timerManager.setDuration(minutes * 60_000L)
+        viewModelScope.launch { dataStore.saveSleepTimer(minutes) }
     }
 
     fun setThemeMode(mode: String) {
@@ -153,18 +152,7 @@ constructor(private val dataStore: SettingsDataStore, private val timerManager: 
     }
 
     fun startTimer() {
-        val uiStateVal = uiState.value
-        val resumeMillis = timerManager.activeRemainingMillis.value
-        val isResume = resumeMillis > 0L
-
-        val durationMillis =
-            if (isResume) {
-                resumeMillis
-            } else {
-                uiStateVal.sleepTimerMinutes * 60000L
-            }
-
-        timerManager.startTimer(durationMillis, isResume)
+        timerManager.startOrResume(uiState.value.sleepTimerMinutes * 60_000L)
     }
 
     fun pauseTimer() {

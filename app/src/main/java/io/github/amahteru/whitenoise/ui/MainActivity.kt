@@ -38,24 +38,16 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         val sessionToken = SessionToken(this, ComponentName(this, NoiseService::class.java))
-        controllerFuture = MediaController.Builder(this, sessionToken).buildAsync()
-        controllerFuture?.addListener(
+        val future = MediaController.Builder(this, sessionToken).buildAsync()
+        controllerFuture = future
+        future.addListener(
             {
-                val mediaController =
-                    try {
-                        controllerFuture?.get()
-                    } catch (e: Exception) {
-                        Log.e("MainActivity", "Failed to connect to MediaController", e)
-                        return@addListener
-                    }
-                viewModel.setMediaController(mediaController)
-                mediaController?.addListener(
-                    object : androidx.media3.common.Player.Listener {
-                        override fun onIsPlayingChanged(isPlaying: Boolean) {
-                            viewModel.updatePlaybackState()
-                        }
-                    }
-                )
+                if (future !== controllerFuture) return@addListener
+                try {
+                    viewModel.setMediaController(future.get())
+                } catch (e: Exception) {
+                    Log.e("MainActivity", "Failed to connect to MediaController", e)
+                }
             },
             MoreExecutors.directExecutor()
         )
@@ -63,7 +55,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        viewModel.setMediaController(null)
         controllerFuture?.let { MediaController.releaseFuture(it) }
+        controllerFuture = null
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

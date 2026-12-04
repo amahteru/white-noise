@@ -23,6 +23,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -71,6 +72,7 @@ class NoiseService : MediaSessionService() {
     val noiseProcessor = NoiseAudioProcessor()
 
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private val playerReady = CompletableDeferred<Unit>()
     private lateinit var audioManager: AudioManager
     private val modeListener =
         AudioManager.OnModeChangedListener { mode ->
@@ -242,6 +244,7 @@ class NoiseService : MediaSessionService() {
 
             player.setMediaSource(silenceSource)
             player.prepare()
+            playerReady.complete(Unit)
 
             fun <T> applySetting(flow: Flow<T>, apply: (T) -> Unit) = launch {
                 flow.collect {
@@ -349,6 +352,7 @@ class NoiseService : MediaSessionService() {
         }
         fadeJob =
             serviceScope.launch {
+                playerReady.await()
                 player.volume = 0f
                 flushPlayerBuffer()
                 if (
