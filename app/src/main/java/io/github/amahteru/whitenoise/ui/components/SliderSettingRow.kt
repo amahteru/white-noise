@@ -4,10 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
@@ -24,21 +21,18 @@ fun SliderSettingRow(
     labels: List<String> = emptyList(),
     steps: Int = 0
 ) {
-    var draft by remember(value) { mutableFloatStateOf(value) }
+    val state = remember(value, steps, valueRange) { SliderState(value, steps, valueRange) }
     ListItem(
-        headlineContent = { Text(title) },
         leadingContent = { Icon(painter = painterResource(icon), contentDescription = null) },
         supportingContent = {
             Column(modifier = Modifier.padding(top = MaterialTheme.spacing.small)) {
                 Slider(
-                    value = draft,
+                    state = state,
                     onValueChange = {
-                        draft = it
+                        state.value = it
                         onValueChange(it)
                     },
-                    onValueChangeFinished = { onValueCommitted(draft) },
-                    valueRange = valueRange,
-                    steps = steps,
+                    onValueChangeFinished = { onValueCommitted(state.value) },
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (labels.isNotEmpty()) {
@@ -65,5 +59,7 @@ fun SliderSettingRow(
                 }
             }
         }
-    )
+    ) {
+        Text(title)
+    }
 }

@@ -16,11 +16,12 @@ fun TimeSettingRow(
 ) {
     var showPicker by remember { mutableStateOf(false) }
     ListItem(
-        headlineContent = { Text(title) },
         supportingContent = { Text(summary) },
         leadingContent = { Icon(painterResource(icon), contentDescription = null) },
         trailingContent = { OutlinedButton(onClick = { showPicker = true }) { Text("设定时间") } }
-    )
+    ) {
+        Text(title)
+    }
     if (showPicker) {
         ClockTimePickerDialog(
             initial = time,
