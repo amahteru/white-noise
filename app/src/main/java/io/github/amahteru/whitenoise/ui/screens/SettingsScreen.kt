@@ -3,28 +3,31 @@ package io.github.amahteru.whitenoise.ui.screens
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import java.time.DayOfWeek
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
-import java.util.Calendar
 import kotlin.math.roundToInt
 import io.github.amahteru.whitenoise.R
 import io.github.amahteru.whitenoise.domain.DailyStopSchedule
 import io.github.amahteru.whitenoise.domain.ThemeMode
+import io.github.amahteru.whitenoise.ui.components.SectionHeader
 import io.github.amahteru.whitenoise.ui.components.SliderSettingRow
+import io.github.amahteru.whitenoise.ui.components.SwitchSettingRow
+import io.github.amahteru.whitenoise.ui.components.TimeSettingRow
 import io.github.amahteru.whitenoise.ui.theme.WhiteNoiseTheme
 import io.github.amahteru.whitenoise.ui.theme.spacing
+
+private const val MAX_SLEEP_TIMER_MINUTES = 120
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,244 +59,86 @@ fun SettingsScreen(
             Modifier.fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(
-                    top = innerPadding.calculateTopPadding(),
-                    bottom = innerPadding.calculateBottomPadding()
+                    top = innerPadding.calculateTopPadding() + MaterialTheme.spacing.medium,
+                    bottom = innerPadding.calculateBottomPadding() + MaterialTheme.spacing.extraLarge
                 )
     ) {
-        Text(
-            text = "音频控制",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier =
-                Modifier.padding(
-                    start = MaterialTheme.spacing.medium,
-                    top = MaterialTheme.spacing.large,
-                    bottom = MaterialTheme.spacing.small
-                )
-        )
-
-        var volumeDraft by remember { mutableStateOf<Float?>(null) }
-        LaunchedEffect(volume) { volumeDraft = null }
+        SectionHeader("音频控制")
         SliderSettingRow(
             icon = R.drawable.ic_volume_up,
-            contentDescription = "音量大小",
-            value = volumeDraft ?: volume,
-            onValueChange = {
-                volumeDraft = it
-                onVolumePreview(it)
-            },
-            onValueChangeFinished = { volumeDraft?.let(onVolumeChanged) },
-            valueRange = 0f..1f,
-            steps = 0
+            title = "音量大小",
+            value = volume,
+            onValueChange = onVolumePreview,
+            onValueCommitted = onVolumeChanged,
+            valueRange = 0f..1f
         )
-
-        var balanceDraft by remember { mutableStateOf<Float?>(null) }
-        LaunchedEffect(balance) { balanceDraft = null }
         SliderSettingRow(
             icon = R.drawable.ic_tune,
-            contentDescription = "左右耳平衡",
-            value = balanceDraft ?: balance,
-            onValueChange = {
-                balanceDraft = it
-                onBalancePreview(it)
-            },
-            onValueChangeFinished = { balanceDraft?.let(onBalanceChanged) },
+            title = "左右耳平衡",
+            value = balance,
+            onValueChange = onBalancePreview,
+            onValueCommitted = onBalanceChanged,
             valueRange = -1f..1f,
-            labels = listOf("偏左", "居中", "偏右")
+            labels = listOf("偏左", "居中", "偏右"),
+            steps = 9
         )
 
-        HorizontalDivider(modifier = Modifier.padding(vertical = MaterialTheme.spacing.medium))
-
-        Text(
-            text = "定时关闭",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier =
-                Modifier.padding(
-                    start = MaterialTheme.spacing.medium,
-                    top = MaterialTheme.spacing.small,
-                    bottom = MaterialTheme.spacing.small
-                )
-        )
-
-        var showTimePicker by remember { mutableStateOf(false) }
-
-        var sleepTimerDraft by remember { mutableStateOf<Int?>(null) }
-        LaunchedEffect(sleepTimer) { sleepTimerDraft = null }
-        val shownSleepTimer = sleepTimerDraft ?: sleepTimer
+        SectionDivider()
+        SectionHeader("定时关闭")
+        var sleepTimerPreview by remember(sleepTimer) { mutableIntStateOf(sleepTimer) }
         SliderSettingRow(
             icon = R.drawable.ic_schedule,
-            contentDescription = "倒计时长: $shownSleepTimer 分钟",
-            value = shownSleepTimer.coerceAtMost(120).toFloat(),
-            onValueChange = { sleepTimerDraft = it.roundToInt() },
-            onValueChangeFinished = { sleepTimerDraft?.let(onSleepTimerChanged) },
-            valueRange = 0f..120f,
+            title = "倒计时长: $sleepTimerPreview 分钟",
+            value = sleepTimer.coerceAtMost(MAX_SLEEP_TIMER_MINUTES).toFloat(),
+            onValueChange = { sleepTimerPreview = it.roundToInt() },
+            onValueCommitted = { onSleepTimerChanged(it.roundToInt()) },
+            valueRange = 0f..MAX_SLEEP_TIMER_MINUTES.toFloat(),
             labels = listOf("0", "60", "120"),
             steps = 11
         )
-
-        val calendar = Calendar.getInstance()
-        if (isTimerRunning || remainingTimeMillis > 0L) {
-            calendar.timeInMillis = System.currentTimeMillis() + remainingTimeMillis
-        } else {
-            calendar.timeInMillis = System.currentTimeMillis() + shownSleepTimer * 60000L
-        }
-        val targetHour = calendar.get(Calendar.HOUR_OF_DAY)
-        val targetMinute = calendar.get(Calendar.MINUTE)
-
-        ListItem(
-            headlineContent = { Text("指定时间关闭") },
-            supportingContent = { Text("将在 %02d:%02d 自动关闭".format(targetHour, targetMinute)) },
-            leadingContent = {
-                Icon(painterResource(R.drawable.ic_schedule), contentDescription = null)
-            },
-            trailingContent = {
-                OutlinedButton(onClick = { showTimePicker = true }) { Text("设定时间") }
-            }
-        )
-
-        if (showTimePicker) {
-            ClockTimePickerDialog(
-                initialHour = targetHour,
-                initialMinute = targetMinute,
-                onDismiss = { showTimePicker = false },
-                onConfirm = { hour, minute ->
-                    val now = Calendar.getInstance()
-                    val selected =
-                        Calendar.getInstance().apply {
-                            set(Calendar.HOUR_OF_DAY, hour)
-                            set(Calendar.MINUTE, minute)
-                            set(Calendar.SECOND, 0)
-                        }
-                    if (selected.before(now)) {
-                        selected.add(Calendar.DAY_OF_YEAR, 1)
-                    }
-                    val diffMinutes =
-                        ((selected.timeInMillis - now.timeInMillis) / 60000L)
-                            .toInt()
-                            .coerceAtLeast(1)
-                    onSleepTimerChanged(diffMinutes)
-                    showTimePicker = false
-                }
-            )
-        }
-
-        Column(modifier = Modifier.padding(horizontal = MaterialTheme.spacing.medium)) {
-            val isPaused = !isTimerRunning && remainingTimeMillis > 0L
-
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = MaterialTheme.spacing.medium),
-                horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium)
-            ) {
-                Button(
-                    onClick = onStartTimer,
-                    enabled = !isTimerRunning && (sleepTimer > 0 || remainingTimeMillis > 0L),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(if (isPaused) "继续" else "开始")
-                }
-                if (isTimerRunning) {
-                    OutlinedButton(onClick = onPauseTimer, modifier = Modifier.weight(1f)) {
-                        Text("暂停")
-                    }
-                } else if (isPaused) {
-                    OutlinedButton(onClick = onCancelTimer, modifier = Modifier.weight(1f)) {
-                        Text("取消")
-                    }
-                } else {
-                    OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.weight(1f)) {
-                        Text("暂停")
-                    }
-                }
-            }
-
-            if (isTimerRunning || remainingTimeMillis > 0L) {
-                val totalForProgress =
-                    if (totalTimeMillis > 0L) totalTimeMillis else remainingTimeMillis
-                val progress =
-                    if (totalForProgress > 0)
-                        (remainingTimeMillis.toFloat() / totalForProgress.toFloat()).coerceIn(
-                            0f,
-                            1f
-                        )
-                    else 0f
-                val remainingMinutes = remainingTimeMillis / 60000
-                val remainingSeconds = (remainingTimeMillis % 60000) / 1000
-                Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        "剩余时间: ${"%02d:%02d".format(remainingMinutes, remainingSeconds)}",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Text(
-                        "${(progress * 100).toInt()}%",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-                LinearProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier.fillMaxWidth().padding(top = MaterialTheme.spacing.small),
-                    strokeCap = StrokeCap.Round
+        val hasTimer = isTimerRunning || remainingTimeMillis > 0L
+        val stopTime =
+            LocalTime.now()
+                .plus(
+                    if (hasTimer) Duration.ofMillis(remainingTimeMillis)
+                    else Duration.ofMinutes(sleepTimerPreview.toLong())
                 )
-            }
-        }
-
-        HorizontalDivider(modifier = Modifier.padding(vertical = MaterialTheme.spacing.medium))
-
-        Text(
-            text = "每日定时关闭",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier =
-                Modifier.padding(
-                    start = MaterialTheme.spacing.medium,
-                    top = MaterialTheme.spacing.small,
-                    bottom = MaterialTheme.spacing.small
-                )
+        TimeSettingRow(
+            icon = R.drawable.ic_schedule,
+            title = "指定时间关闭",
+            summary = "将在 ${stopTime.format()} 自动关闭",
+            time = stopTime,
+            onTimeSelected = { onSleepTimerChanged(minutesUntil(it)) }
+        )
+        SleepTimerControls(
+            isTimerRunning = isTimerRunning,
+            canStart = sleepTimer > 0 || remainingTimeMillis > 0L,
+            remainingTimeMillis = remainingTimeMillis,
+            totalTimeMillis = totalTimeMillis,
+            onStart = onStartTimer,
+            onPause = onPauseTimer,
+            onCancel = onCancelTimer
         )
 
-        ListItem(
-            modifier =
-                Modifier.toggleable(
-                    value = dailyStop.enabled,
-                    role = Role.Switch,
-                    onValueChange = { onDailyStopChanged(dailyStop.copy(enabled = it)) }
-                ),
-            headlineContent = { Text("启用每日定时关闭") },
-            supportingContent = { Text(dailyStopSummary(dailyStop)) },
-            leadingContent = {
-                Icon(painterResource(R.drawable.ic_alarm), contentDescription = null)
-            },
-            trailingContent = { Switch(checked = dailyStop.enabled, onCheckedChange = null) }
+        SectionDivider()
+        SectionHeader("每日定时关闭")
+        SwitchSettingRow(
+            icon = R.drawable.ic_alarm,
+            title = "启用每日定时关闭",
+            summary = dailyStopSummary(dailyStop),
+            checked = dailyStop.enabled,
+            onCheckedChange = { onDailyStopChanged(dailyStop.copy(enabled = it)) }
         )
-
-        var showDailyStopPicker by remember { mutableStateOf(false) }
-        ListItem(
-            headlineContent = { Text("关闭时间") },
-            supportingContent = { Text("%02d:%02d".format(dailyStop.hour, dailyStop.minute)) },
-            leadingContent = {
-                Icon(painterResource(R.drawable.ic_schedule), contentDescription = null)
-            },
-            trailingContent = {
-                OutlinedButton(onClick = { showDailyStopPicker = true }) { Text("设定时间") }
+        val dailyStopTime = LocalTime.of(dailyStop.hour, dailyStop.minute)
+        TimeSettingRow(
+            icon = R.drawable.ic_schedule,
+            title = "关闭时间",
+            summary = dailyStopTime.format(),
+            time = dailyStopTime,
+            onTimeSelected = {
+                onDailyStopChanged(dailyStop.copy(minuteOfDay = it.hour * 60 + it.minute))
             }
         )
-
-        if (showDailyStopPicker) {
-            ClockTimePickerDialog(
-                initialHour = dailyStop.hour,
-                initialMinute = dailyStop.minute,
-                onDismiss = { showDailyStopPicker = false },
-                onConfirm = { hour, minute ->
-                    onDailyStopChanged(dailyStop.copy(minuteOfDay = hour * 60 + minute))
-                    showDailyStopPicker = false
-                }
-            )
-        }
-
         MultiChoiceSegmentedButtonRow(
             modifier =
                 Modifier.fillMaxWidth()
@@ -310,85 +155,104 @@ fun SettingsScreen(
                         val days = if (checked) dailyStop.days + day else dailyStop.days - day
                         onDailyStopChanged(dailyStop.copy(days = days))
                     },
-                    shape =
-                        SegmentedButtonDefaults.itemShape(
-                            index = index,
-                            count = DayOfWeek.entries.size
-                        ),
+                    shape = SegmentedButtonDefaults.itemShape(index, DayOfWeek.entries.size),
                     icon = {}
                 ) {
-                    Text(dayLabels[index])
+                    Text(day.label)
                 }
             }
         }
 
-        HorizontalDivider(modifier = Modifier.padding(vertical = MaterialTheme.spacing.medium))
-
-        Text(
-            text = "高级功能",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier =
-                Modifier.padding(
-                    start = MaterialTheme.spacing.medium,
-                    top = MaterialTheme.spacing.small,
-                    bottom = MaterialTheme.spacing.small
-                )
+        SectionDivider()
+        SectionHeader("高级功能")
+        SwitchSettingRow(
+            icon = R.drawable.ic_surround_sound,
+            title = "3D 空间音频 (双耳渲染)",
+            checked = isSpatialAudioEnabled,
+            onCheckedChange = onSpatialAudioEnabledChanged
         )
 
-        ListItem(
+        SectionDivider()
+        SectionHeader("外观与显示")
+        SingleChoiceSegmentedButtonRow(
             modifier =
-                Modifier.toggleable(
-                    value = isSpatialAudioEnabled,
-                    role = Role.Switch,
-                    onValueChange = onSpatialAudioEnabledChanged
-                ),
-            headlineContent = { Text("3D 空间音频 (双耳渲染)") },
-            leadingContent = {
-                Icon(
-                    painter = painterResource(R.drawable.ic_surround_sound),
-                    contentDescription = null
-                )
-            },
-            trailingContent = { Switch(checked = isSpatialAudioEnabled, onCheckedChange = null) }
-        )
-
-        HorizontalDivider(modifier = Modifier.padding(vertical = MaterialTheme.spacing.medium))
-
-        Text(
-            text = "外观与显示",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier =
-                Modifier.padding(
-                    start = MaterialTheme.spacing.medium,
-                    top = MaterialTheme.spacing.small,
-                    bottom = MaterialTheme.spacing.medium
-                )
-        )
-
-        Box(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.spacing.medium),
-            contentAlignment = Alignment.Center
+                Modifier.fillMaxWidth()
+                    .padding(
+                        start = MaterialTheme.spacing.medium,
+                        end = MaterialTheme.spacing.medium,
+                        top = MaterialTheme.spacing.small
+                    )
         ) {
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                ThemeMode.entries.forEachIndexed { index, mode ->
-                    SegmentedButton(
-                        selected = themeMode == mode,
-                        onClick = { onThemeModeChanged(mode) },
-                        shape =
-                            SegmentedButtonDefaults.itemShape(
-                                index = index,
-                                count = ThemeMode.entries.size
-                            )
-                    ) {
-                        Text(mode.label)
-                    }
+            ThemeMode.entries.forEachIndexed { index, mode ->
+                SegmentedButton(
+                    selected = themeMode == mode,
+                    onClick = { onThemeModeChanged(mode) },
+                    shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size)
+                ) {
+                    Text(mode.label)
                 }
             }
         }
+    }
+}
 
-        Spacer(modifier = Modifier.height(MaterialTheme.spacing.extraLarge))
+@Composable
+private fun SectionDivider() {
+    HorizontalDivider(modifier = Modifier.padding(vertical = MaterialTheme.spacing.medium))
+}
+
+@Composable
+private fun SleepTimerControls(
+    isTimerRunning: Boolean,
+    canStart: Boolean,
+    remainingTimeMillis: Long,
+    totalTimeMillis: Long,
+    onStart: () -> Unit,
+    onPause: () -> Unit,
+    onCancel: () -> Unit
+) {
+    val isPaused = !isTimerRunning && remainingTimeMillis > 0L
+    Column(modifier = Modifier.padding(horizontal = MaterialTheme.spacing.medium)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = MaterialTheme.spacing.medium),
+            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium)
+        ) {
+            Button(
+                onClick = onStart,
+                enabled = !isTimerRunning && canStart,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(if (isPaused) "继续" else "开始")
+            }
+            OutlinedButton(
+                onClick = if (isPaused) onCancel else onPause,
+                enabled = isTimerRunning || isPaused,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(if (isPaused) "取消" else "暂停")
+            }
+        }
+
+        if (isTimerRunning || isPaused) {
+            val total = totalTimeMillis.takeIf { it > 0L } ?: remainingTimeMillis
+            val progress = (remainingTimeMillis.toFloat() / total).coerceIn(0f, 1f)
+            val remaining = Duration.ofMillis(remainingTimeMillis)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = MaterialTheme.spacing.medium),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    "剩余时间: %02d:%02d".format(remaining.toMinutes(), remaining.toSecondsPart()),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Text("${(progress * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium)
+            }
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxWidth().padding(top = MaterialTheme.spacing.small),
+                strokeCap = StrokeCap.Round
+            )
+        }
     }
 }
 
@@ -400,65 +264,30 @@ private val ThemeMode.label: String
             ThemeMode.DARK -> "深色"
         }
 
-private val dayLabels = listOf("一", "二", "三", "四", "五", "六", "日")
+private val DayOfWeek.label: String
+    get() = "一二三四五六日"[ordinal].toString()
+
+private fun LocalTime.format(): String = "%02d:%02d".format(hour, minute)
+
+private fun minutesUntil(time: LocalTime): Int {
+    val now = LocalDateTime.now()
+    val today = now.toLocalDate().atTime(time)
+    val target = if (today.isBefore(now)) today.plusDays(1) else today
+    return Duration.between(now, target).toMinutes().toInt().coerceAtLeast(1)
+}
 
 private fun dailyStopSummary(schedule: DailyStopSchedule): String {
     if (!schedule.enabled) return "到点自动停止播放，无需每天设置"
-    val nextStopAt =
-        schedule.nextStopAt(System.currentTimeMillis()) ?: return "请至少选择一天"
+    val nextStopAt = schedule.nextStopAt(System.currentTimeMillis()) ?: return "请至少选择一天"
     val nextDate = Instant.ofEpochMilli(nextStopAt).atZone(ZoneId.systemDefault()).toLocalDate()
     val today = LocalDate.now()
     val dayText =
         when (nextDate) {
             today -> "今天"
             today.plusDays(1) -> "明天"
-            else -> "周" + dayLabels[nextDate.dayOfWeek.ordinal]
+            else -> "周" + nextDate.dayOfWeek.label
         }
     return "下次：$dayText %02d:%02d 停止播放".format(schedule.hour, schedule.minute)
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ClockTimePickerDialog(
-    initialHour: Int,
-    initialMinute: Int,
-    onDismiss: () -> Unit,
-    onConfirm: (hour: Int, minute: Int) -> Unit
-) {
-    val timePickerState =
-        rememberTimePickerState(
-            initialHour = initialHour,
-            initialMinute = initialMinute,
-            is24Hour = true
-        )
-    var displayMode by remember { mutableStateOf(TimePickerDisplayMode.Picker) }
-    TimePickerDialog(
-        onDismissRequest = onDismiss,
-        title = { TimePickerDialogDefaults.Title(displayMode = displayMode) },
-        modeToggleButton = {
-            TimePickerDialogDefaults.DisplayModeToggle(
-                onDisplayModeChange = {
-                    displayMode =
-                        if (displayMode == TimePickerDisplayMode.Picker)
-                            TimePickerDisplayMode.Input
-                        else TimePickerDisplayMode.Picker
-                },
-                displayMode = displayMode
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(timePickerState.hour, timePickerState.minute) }) {
-                Text("确定")
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
-    ) {
-        if (displayMode == TimePickerDisplayMode.Picker) {
-            TimePicker(state = timePickerState)
-        } else {
-            TimeInput(state = timePickerState)
-        }
-    }
 }
 
 @Preview(name = "Light", showBackground = true, heightDp = 1400)
