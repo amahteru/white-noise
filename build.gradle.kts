@@ -1,7 +1,31 @@
 plugins {
-    id("com.android.application") version "9.4.1" apply false
-    id("org.jetbrains.kotlin.android") version "2.4.21" apply false
-    id("org.jetbrains.kotlin.plugin.compose") version "2.4.21" apply false
-    id("com.google.dagger.hilt.android") version "2.60.1" apply false
-    id("com.google.devtools.ksp") version "2.3.12" apply false
+    alias(libs.plugins.android.application) apply false
+    alias(libs.plugins.jetbrains.kotlin.compose) apply false
+    alias(libs.plugins.ksp) apply false
+    alias(libs.plugins.hilt) apply false
 }
+
+fun git(vararg args: String): String = runCatching {
+    providers.exec {
+        commandLine("git", *args)
+        isIgnoreExitValue = true
+    }.standardOutput.asText.get().trim()
+}.getOrDefault("")
+
+val isCi = System.getenv("GITHUB_ACTIONS") == "true"
+val commitSha = git("rev-parse", "HEAD").ifBlank { "unknown" }
+val commitCount = git("rev-list", "--count", "HEAD").toIntOrNull() ?: 1
+val isDirty = !isCi && git("status", "--porcelain").isNotEmpty()
+
+val branch = when {
+    !System.getenv("GITHUB_HEAD_REF").isNullOrBlank() ->
+        "pr" + System.getenv("GITHUB_REF").orEmpty().split('/').getOrElse(2) { "" }
+    isCi -> System.getenv("GITHUB_REF_NAME").orEmpty()
+    else -> git("rev-parse", "--abbrev-ref", "HEAD")
+}.replace(Regex("[^A-Za-z0-9]+"), "-").trim('-')
+
+val branchPrefix = branch.takeUnless { it.isEmpty() || it == "main" || it == "HEAD" }
+
+extra["appVersionCode"] = commitCount
+extra["appVersionName"] =
+    listOfNotNull(branchPrefix, commitSha.take(7), "dirty".takeIf { isDirty }).joinToString("-")
