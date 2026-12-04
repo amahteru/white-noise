@@ -1,5 +1,6 @@
 package io.github.amahteru.whitenoise.service
 
+import android.content.Context
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -8,7 +9,9 @@ import android.os.SystemClock
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
+import androidx.annotation.OptIn
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
@@ -53,7 +56,7 @@ fun MediaController.sendLiveValue(action: String, value: Float) {
     )
 }
 
-@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@OptIn(UnstableApi::class)
 @AndroidEntryPoint
 class NoiseService : MediaSessionService() {
     companion object {
@@ -64,18 +67,36 @@ class NoiseService : MediaSessionService() {
         const val EXTRA_VALUE = "value"
 
         private const val RESUME_AFTER_DISCONNECT_WINDOW_MILLIS = 5 * 60_000L
+        private const val DEVICE_SETTLE_MILLIS = 1_000L
+        private const val FADE_IN_MILLIS = 1_000L
+        private const val FADE_OUT_MILLIS = 500L
+        private const val VOLUME_STEP_MILLIS = 20L
+        private const val SILENCE_DURATION_US = 365L * 24 * 60 * 60 * 1_000_000
+
+        private val CUSTOM_ACTIONS =
+            listOf(PLAY_WITH_FADE, PAUSE_WITH_FADE, SET_LIVE_VOLUME, SET_LIVE_BALANCE)
+
+        private val EXTERNAL_OUTPUT_TYPES =
+            setOf(
+                AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+                AudioDeviceInfo.TYPE_WIRED_HEADSET,
+                AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+                AudioDeviceInfo.TYPE_USB_HEADSET,
+                AudioDeviceInfo.TYPE_HEARING_AID,
+                AudioDeviceInfo.TYPE_BLE_HEADSET
+            )
     }
 
     @Inject lateinit var settingsDataStore: SettingsDataStore
     @Inject lateinit var timerManager: TimerManager
 
-    private var mediaSession: MediaSession? = null
-    lateinit var player: ExoPlayer
-    val noiseProcessor = NoiseAudioProcessor()
+    private lateinit var mediaSession: MediaSession
+    private lateinit var player: ExoPlayer
+    private val noiseProcessor = NoiseAudioProcessor()
 
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val playerReady = CompletableDeferred<Unit>()
-    private lateinit var audioManager: AudioManager
+    private val audioManager by lazy { getSystemService(AudioManager::class.java) }
     private val modeListener =
         AudioManager.OnModeChangedListener { mode ->
             handleCallState(
@@ -92,44 +113,27 @@ class NoiseService : MediaSessionService() {
 
     private val audioDeviceCallback =
         object : AudioDeviceCallback() {
-            override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) {
-                val hasExternalDevice = addedDevices?.any { it.isExternalDevice() } == true
-                if (hasExternalDevice && isPausedByDeviceDisconnect) {
-                    isPausedByDeviceDisconnect = false
-                    if (
-                        SystemClock.elapsedRealtime() - deviceDisconnectedAt >
-                            RESUME_AFTER_DISCONNECT_WINDOW_MILLIS
-                    ) {
-                        return
-                    }
+            override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
+                if (!isPausedByDeviceDisconnect || addedDevices.none { it.isExternal() }) return
+                isPausedByDeviceDisconnect = false
+                val elapsed = SystemClock.elapsedRealtime() - deviceDisconnectedAt
+                if (elapsed > RESUME_AFTER_DISCONNECT_WINDOW_MILLIS) return
 
-                    fadeJob?.cancel()
-                    fadeJob =
-                        serviceScope.launch {
-                            delay(1000L)
-
-                            val currentDevices =
-                                audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-                            val stillConnected = currentDevices.any { it.isExternalDevice() }
-
-                            if (stillConnected) {
-                                resumePlaybackWithFade()
-                            } else {
-                                isPausedByDeviceDisconnect = true
-                            }
+                fadeJob?.cancel()
+                fadeJob =
+                    serviceScope.launch {
+                        delay(DEVICE_SETTLE_MILLIS)
+                        val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+                        if (outputs.any { it.isExternal() }) {
+                            resumePlaybackWithFade()
+                        } else {
+                            isPausedByDeviceDisconnect = true
                         }
-                }
+                    }
             }
         }
 
-    private fun AudioDeviceInfo.isExternalDevice(): Boolean {
-        return type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
-            type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
-            type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
-            type == AudioDeviceInfo.TYPE_USB_HEADSET ||
-            type == AudioDeviceInfo.TYPE_HEARING_AID ||
-            type == AudioDeviceInfo.TYPE_BLE_HEADSET
-    }
+    private fun AudioDeviceInfo.isExternal() = type in EXTERNAL_OUTPUT_TYPES
 
     override fun onCreate() {
         super.onCreate()
@@ -137,14 +141,13 @@ class NoiseService : MediaSessionService() {
         val renderersFactory =
             object : DefaultRenderersFactory(this) {
                 override fun buildAudioSink(
-                    context: android.content.Context,
+                    context: Context,
                     enableFloatOutput: Boolean,
                     enableAudioTrackPlaybackParams: Boolean
-                ): AudioSink? {
-                    return DefaultAudioSink.Builder(context)
+                ): AudioSink =
+                    DefaultAudioSink.Builder(context)
                         .setAudioProcessors(arrayOf(noiseProcessor))
                         .build()
-                }
             }
 
         player =
@@ -189,10 +192,7 @@ class NoiseService : MediaSessionService() {
                     val availableCommands =
                         MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
                             .buildUpon()
-                            .add(SessionCommand(PLAY_WITH_FADE, Bundle.EMPTY))
-                            .add(SessionCommand(PAUSE_WITH_FADE, Bundle.EMPTY))
-                            .add(SessionCommand(SET_LIVE_VOLUME, Bundle.EMPTY))
-                            .add(SessionCommand(SET_LIVE_BALANCE, Bundle.EMPTY))
+                            .apply { CUSTOM_ACTIONS.forEach { add(SessionCommand(it, Bundle.EMPTY)) } }
                             .build()
                     return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
                         .setAvailableSessionCommands(availableCommands)
@@ -206,9 +206,7 @@ class NoiseService : MediaSessionService() {
                     args: Bundle
                 ): ListenableFuture<SessionResult> {
                     when (customCommand.customAction) {
-                        PLAY_WITH_FADE -> {
-                            resumePlaybackWithFade()
-                        }
+                        PLAY_WITH_FADE -> resumePlaybackWithFade()
                         PAUSE_WITH_FADE -> fadeOutAndPause(pausedByCall = false)
                         SET_LIVE_VOLUME -> noiseProcessor.volume = args.getFloat(EXTRA_VALUE)
                         SET_LIVE_BALANCE -> noiseProcessor.balance = args.getFloat(EXTRA_VALUE)
@@ -230,9 +228,6 @@ class NoiseService : MediaSessionService() {
         mediaSession =
             MediaSession.Builder(this, sessionPlayer).setCallback(sessionCallback).build()
 
-        val durationUs = 365L * 24 * 60 * 60 * 1000 * 1000
-        val silenceSource = SilenceMediaSource(durationUs)
-
         serviceScope.launch {
             val settings = settingsDataStore.settings
             val initial = settings.first()
@@ -242,7 +237,7 @@ class NoiseService : MediaSessionService() {
             noiseProcessor.balance = initial.balance
             noiseProcessor.isSpatialAudioEnabled = initial.isSpatialAudioEnabled
 
-            player.setMediaSource(silenceSource)
+            player.setMediaSource(SilenceMediaSource(SILENCE_DURATION_US))
             player.prepare()
             playerReady.complete(Unit)
 
@@ -266,7 +261,7 @@ class NoiseService : MediaSessionService() {
                         TimerEvent.TIMER_UPDATED -> {
                             if (player.isPlaying && !isPausing) {
                                 fadeJob?.cancel()
-                                fadeJob = serviceScope.launch { followTimerVolume(1000L) }
+                                fadeJob = serviceScope.launch { followTimerVolume() }
                             }
                         }
                         TimerEvent.TIMER_FINISHED -> fadeOutAndPause(pausedByCall = false)
@@ -295,35 +290,22 @@ class NoiseService : MediaSessionService() {
             }
         }
 
-        startCallMonitor()
-    }
-
-    private fun flushPlayerBuffer() {
-        val targetPos = if (player.currentPosition == 0L) 1L else 0L
-        player.seekTo(targetPos)
-    }
-
-    private fun flushPlayerBufferIfNotPlaying() {
-        if (!player.isPlaying) {
-            flushPlayerBuffer()
-        }
-    }
-
-    private fun startCallMonitor() {
-        audioManager = getSystemService(android.content.Context.AUDIO_SERVICE) as AudioManager
         audioManager.registerAudioDeviceCallback(audioDeviceCallback, null)
         audioManager.addOnModeChangedListener(mainExecutor, modeListener)
     }
 
+    private fun flushPlayerBuffer() {
+        player.seekTo(if (player.currentPosition == 0L) 1L else 0L)
+    }
+
+    private fun flushPlayerBufferIfNotPlaying() {
+        if (!player.isPlaying) flushPlayerBuffer()
+    }
+
     private fun handleCallState(isCallActive: Boolean) {
-        if (isCallActive) {
-            if (player.isPlaying) {
-                fadeOutAndPause(pausedByCall = true)
-            }
-        } else {
-            if (isPausedByCall) {
-                resumePlaybackWithFade()
-            }
+        when {
+            isCallActive && player.isPlaying -> fadeOutAndPause(pausedByCall = true)
+            !isCallActive && isPausedByCall -> resumePlaybackWithFade()
         }
     }
 
@@ -334,7 +316,7 @@ class NoiseService : MediaSessionService() {
         isPausing = true
         fadeJob =
             serviceScope.launch {
-                animatePlayerVolume(player.volume, 0f, 500L)
+                rampVolume(FADE_OUT_MILLIS, target = { 0f })
                 player.pause()
                 isPausing = false
             }
@@ -345,7 +327,7 @@ class NoiseService : MediaSessionService() {
         isPausing = false
         if (player.playWhenReady && player.playbackState == Player.STATE_READY) {
             isPausedByCall = false
-            fadeJob = serviceScope.launch { followTimerVolume(1000L) }
+            fadeJob = serviceScope.launch { followTimerVolume() }
             return
         }
         fadeJob =
@@ -362,7 +344,7 @@ class NoiseService : MediaSessionService() {
                 }
                 player.play()
                 isPausedByCall = false
-                followTimerVolume(1000L)
+                followTimerVolume()
             }
     }
 
@@ -390,43 +372,32 @@ class NoiseService : MediaSessionService() {
             .takeIf { it > 0L }
             ?.coerceAtMost(TimerManager.FADE_OUT_MILLIS) ?: TimerManager.FADE_OUT_MILLIS
 
-    private suspend fun followTimerVolume(rampMs: Long) {
+    private suspend fun followTimerVolume() =
+        rampVolume(FADE_IN_MILLIS, target = ::timerVolume, holdWhile = ::isInTimerFade)
+
+    private suspend fun rampVolume(
+        durationMs: Long,
+        target: () -> Float,
+        holdWhile: () -> Boolean = { false }
+    ) {
         val from = player.volume
         val start = SystemClock.uptimeMillis()
         while (true) {
-            val ramp = ((SystemClock.uptimeMillis() - start).toFloat() / rampMs).coerceIn(0f, 1f)
-            player.volume = from + (timerVolume() - from) * ramp
-            if (ramp >= 1f && !isInTimerFade()) return
-            delay(20)
+            val ramp = ((SystemClock.uptimeMillis() - start).toFloat() / durationMs).coerceIn(0f, 1f)
+            player.volume = from + (target() - from) * ramp
+            if (ramp >= 1f && !holdWhile()) return
+            delay(VOLUME_STEP_MILLIS)
         }
     }
 
-    private suspend fun animatePlayerVolume(from: Float, to: Float, durationMs: Long) {
-        if (durationMs <= 0L) {
-            player.volume = to
-            return
-        }
-        val steps = (durationMs / 20).toInt().coerceAtLeast(1)
-        val stepSize = (to - from) / steps
-        for (i in 1..steps) {
-            player.volume = from + stepSize * i
-            delay(20)
-        }
-        player.volume = to
-    }
-
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
-        return mediaSession
-    }
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession =
+        mediaSession
 
     override fun onDestroy() {
         audioManager.unregisterAudioDeviceCallback(audioDeviceCallback)
         audioManager.removeOnModeChangedListener(modeListener)
-        mediaSession?.run {
-            player.release()
-            release()
-            mediaSession = null
-        }
+        mediaSession.release()
+        player.release()
         serviceScope.cancel()
         super.onDestroy()
     }
