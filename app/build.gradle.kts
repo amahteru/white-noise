@@ -7,14 +7,6 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val localProperties =
-    Properties().apply {
-        rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
-    }
-
-fun signingProperty(env: String, property: String): String? =
-    (System.getenv(env) ?: localProperties.getProperty(property))?.takeIf { it.isNotBlank() }
-
 android {
     namespace = "io.github.amahteru.whitenoise"
     compileSdk = 37
@@ -27,21 +19,33 @@ android {
         versionName = "1.0"
     }
 
-    val releaseSigning =
-        signingProperty("SIGNING_STORE_FILE", "signing.storeFile")?.let { storePath ->
+    val keystoreProps = Properties().apply {
+        rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+    }
+    fun signingValue(env: String, prop: String): String? =
+        listOf(System.getenv(env), keystoreProps.getProperty(prop)).firstOrNull { !it.isNullOrBlank() }
+
+    val releaseSigning = signingValue("KEYSTORE_FILE_PATH", "storeFile")
+        ?.let { file(it) }
+        ?.takeIf { it.exists() }
+        ?.let { keystore ->
             signingConfigs.create("release") {
-                storeFile = file(storePath)
-                storePassword = signingProperty("SIGNING_STORE_PASSWORD", "signing.storePassword")
-                keyAlias = signingProperty("SIGNING_KEY_ALIAS", "signing.keyAlias")
-                keyPassword = signingProperty("SIGNING_KEY_PASSWORD", "signing.keyPassword")
+                storeFile = keystore
+                storePassword = signingValue("KEYSTORE_PASSWORD", "storePassword")
+                keyAlias = signingValue("KEY_ALIAS", "keyAlias")
+                keyPassword = signingValue("KEY_PASSWORD", "keyPassword")
+                enableV3Signing = true
             }
         }
 
     buildTypes {
+        debug {
+            releaseSigning?.let { signingConfig = it }
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = releaseSigning ?: signingConfigs.getByName("debug")
+            signingConfig = releaseSigning
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
