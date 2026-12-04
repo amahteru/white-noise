@@ -4,6 +4,8 @@ import androidx.annotation.DrawableRes
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import io.github.amahteru.whitenoise.R
 import java.time.LocalTime
 
 @Composable
@@ -18,7 +20,11 @@ fun TimeSettingRow(
     ListItem(
         supportingContent = { Text(summary) },
         leadingContent = { Icon(painterResource(icon), contentDescription = null) },
-        trailingContent = { OutlinedButton(onClick = { showPicker = true }) { Text("设定时间") } },
+        trailingContent = {
+            OutlinedButton(onClick = { showPicker = true }) {
+                Text(stringResource(R.string.action_set_time))
+            }
+        },
     ) {
         Text(title)
     }
@@ -63,10 +69,12 @@ private fun ClockTimePickerDialog(
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(LocalTime.of(state.hour, state.minute)) }) {
-                Text("确定")
+                Text(stringResource(R.string.action_confirm))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
     ) {
         if (displayMode == TimePickerDisplayMode.Picker) {
             TimePicker(state = state)

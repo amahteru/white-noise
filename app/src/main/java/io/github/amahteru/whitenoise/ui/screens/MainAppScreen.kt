@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import io.github.amahteru.whitenoise.R
 import io.github.amahteru.whitenoise.ui.NoiseCategory
 import io.github.amahteru.whitenoise.ui.NoiseUiState
@@ -50,11 +51,13 @@ fun MainAppScreen(uiState: NoiseUiState, viewModel: NoiseViewModel) {
             TopAppBar(
                 title = {
                     Text(
-                        when (selectedTab) {
-                            0 -> "颜色噪音"
-                            1 -> "其他声音"
-                            else -> "设置"
-                        }
+                        stringResource(
+                            when (selectedTab) {
+                                0 -> R.string.title_colors
+                                1 -> R.string.title_others
+                                else -> R.string.nav_settings
+                            }
+                        )
                     )
                 }
             )
@@ -68,37 +71,30 @@ fun MainAppScreen(uiState: NoiseUiState, viewModel: NoiseViewModel) {
                                 if (uiState.isPlaying) R.drawable.ic_pause
                                 else R.drawable.ic_play_arrow
                             ),
-                        contentDescription = if (uiState.isPlaying) "暂停" else "播放",
+                        contentDescription =
+                            stringResource(
+                                if (uiState.isPlaying) R.string.action_pause
+                                else R.string.action_play
+                            ),
                     )
                 }
             }
         },
         bottomBar = {
             NavigationBar {
-                NavigationBarItem(
-                    icon = {
-                        Icon(painterResource(R.drawable.ic_palette), contentDescription = "颜色")
-                    },
-                    label = { Text("颜色") },
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                )
-                NavigationBarItem(
-                    icon = {
-                        Icon(painterResource(R.drawable.ic_forest), contentDescription = "其他")
-                    },
-                    label = { Text("其他") },
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                )
-                NavigationBarItem(
-                    icon = {
-                        Icon(painterResource(R.drawable.ic_settings), contentDescription = "设置")
-                    },
-                    label = { Text("设置") },
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
-                )
+                listOf(
+                        R.drawable.ic_palette to R.string.nav_colors,
+                        R.drawable.ic_forest to R.string.nav_others,
+                        R.drawable.ic_settings to R.string.nav_settings,
+                    )
+                    .forEachIndexed { index, (icon, label) ->
+                        NavigationBarItem(
+                            icon = { Icon(painterResource(icon), contentDescription = null) },
+                            label = { Text(stringResource(label)) },
+                            selected = selectedTab == index,
+                            onClick = { selectedTab = index },
+                        )
+                    }
             }
         },
     ) { paddingValues ->

@@ -12,7 +12,7 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:label="白噪音"
+        android:label="@string/app_name"
         android:supportsRtl="true">
 
         <activity
@@ -41,7 +41,7 @@
         </service>
         <service
             android:name=".service.NoiseTileService"
-            android:label="白噪音"
+            android:label="@string/app_name"
             android:icon="@drawable/ic_qs_tile"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
             android:exported="true">

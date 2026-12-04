@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="zh">
+    <string name="app_name">白噪音</string>
+
+    <!-- 导航 -->
+    <string name="nav_colors">颜色</string>
+    <string name="nav_others">其他</string>
+    <string name="nav_settings">设置</string>
+    <string name="title_colors">颜色噪音</string>
+    <string name="title_others">其他声音</string>
+
+    <!-- 通用操作 -->
+    <string name="action_play">播放</string>
+    <string name="action_pause">暂停</string>
+    <string name="action_start">开始</string>
+    <string name="action_resume">继续</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_confirm">确定</string>
+    <string name="action_set_time">设定时间</string>
+    <string name="noise_selected">已选择</string>
+
+    <!-- 声音 -->
+    <string name="noise_black">黑噪音</string>
+    <string name="noise_deep_brown">深棕噪音</string>
+    <string name="noise_brown">棕噪音</string>
+    <string name="noise_pink">粉噪音</string>
+    <string name="noise_white">白噪音</string>
+    <string name="noise_blue">蓝噪音</string>
+    <string name="noise_violet">紫噪音</string>
+    <string name="noise_green">绿噪音</string>
+    <string name="noise_grey">灰噪音</string>
+    <string name="noise_velvet">天鹅绒噪音</string>
+    <string name="noise_ocean_waves">海浪声</string>
+    <string name="noise_binaural_beats">双耳节拍</string>
+    <string name="noise_isochronic_tones">等时音</string>
+    <string name="noise_solfeggio_frequencies">冥想频率</string>
+    <string name="noise_womb_sounds">子宫环境</string>
+    <string name="noise_wind">风声</string>
+    <string name="noise_airplane_cabin">飞机机舱</string>
+    <string name="noise_heartbeat">心跳声</string>
+    <string name="noise_rain">雨声</string>
+    <string name="noise_campfire">营火声</string>
+
+    <!-- 设置：音频控制 -->
+    <string name="settings_section_audio">音频控制</string>
+    <string name="settings_volume">音量大小</string>
+    <string name="settings_balance">左右耳平衡</string>
+    <string name="settings_balance_left">偏左</string>
+    <string name="settings_balance_center">居中</string>
+    <string name="settings_balance_right">偏右</string>
+
+    <!-- 设置：定时关闭 -->
+    <string name="settings_section_sleep_timer">定时关闭</string>
+    <string name="sleep_timer_duration">倒计时长: %d 分钟</string>
+    <string name="sleep_timer_stop_at">指定时间关闭</string>
+    <string name="sleep_timer_stop_at_summary">将在 %s 自动关闭</string>
+    <string name="sleep_timer_remaining">剩余时间: %1$02d:%2$02d</string>
+
+    <!-- 设置：每日定时关闭 -->
+    <string name="settings_section_daily_stop">每日定时关闭</string>
+    <string name="daily_stop_enable">启用每日定时关闭</string>
+    <string name="daily_stop_time">关闭时间</string>
+    <string name="daily_stop_summary_disabled">到点自动停止播放，无需每天设置</string>
+    <string name="daily_stop_summary_no_days">请至少选择一天</string>
+    <string name="daily_stop_summary_next">下次：%1$s %2$s 停止播放</string>
+    <string name="daily_stop_today">今天</string>
+    <string name="daily_stop_tomorrow">明天</string>
+    <string name="daily_stop_weekday">周%s</string>
+    <!-- 周一到周日，与 java.time.DayOfWeek 的顺序一致 -->
+    <string-array name="weekdays_short">
+        <item>一</item>
+        <item>二</item>
+        <item>三</item>
+        <item>四</item>
+        <item>五</item>
+        <item>六</item>
+        <item>日</item>
+    </string-array>
+
+    <!-- 设置：高级功能 -->
+    <string name="settings_section_advanced">高级功能</string>
+    <string name="settings_spatial_audio">3D 空间音频 (双耳渲染)</string>
+
+    <!-- 设置：外观 -->
+    <string name="settings_section_appearance">外观与显示</string>
+    <string name="theme_system">跟随系统</string>
+    <string name="theme_light">浅色</string>
+    <string name="theme_dark">深色</string>
+</resources>

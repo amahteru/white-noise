@@ -5,6 +5,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import io.github.amahteru.whitenoise.R
 import io.github.amahteru.whitenoise.ui.NoiseStyle
 
@@ -28,12 +29,12 @@ fun NoiseCard(style: NoiseStyle, isSelected: Boolean, onClick: () -> Unit) {
             if (isSelected) {
                 Icon(
                     painter = painterResource(R.drawable.ic_check),
-                    contentDescription = "已选择",
+                    contentDescription = stringResource(R.string.noise_selected),
                     tint = MaterialTheme.colorScheme.primary,
                 )
             }
         },
     ) {
-        Text(style.label)
+        Text(stringResource(style.label))
     }
 }

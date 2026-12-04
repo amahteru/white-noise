@@ -1,6 +1,7 @@
 package io.github.amahteru.whitenoise.ui.screens
 
 import android.content.res.Configuration
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -8,6 +9,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.amahteru.whitenoise.R
 import io.github.amahteru.whitenoise.domain.DailyStopSchedule
@@ -64,10 +67,10 @@ fun SettingsScreen(
                     bottom = innerPadding.calculateBottomPadding() + AppSpacing.xxl,
                 )
     ) {
-        SectionHeader("音频控制")
+        SectionHeader(stringResource(R.string.settings_section_audio))
         SliderSettingRow(
             icon = R.drawable.ic_volume_up,
-            title = "音量大小",
+            title = stringResource(R.string.settings_volume),
             value = volume,
             onValueChange = onVolumePreview,
             onValueCommitted = onVolumeChanged,
@@ -75,21 +78,26 @@ fun SettingsScreen(
         )
         SliderSettingRow(
             icon = R.drawable.ic_tune,
-            title = "左右耳平衡",
+            title = stringResource(R.string.settings_balance),
             value = balance,
             onValueChange = onBalancePreview,
             onValueCommitted = onBalanceChanged,
             valueRange = -1f..1f,
-            labels = listOf("偏左", "居中", "偏右"),
+            labels =
+                listOf(
+                    stringResource(R.string.settings_balance_left),
+                    stringResource(R.string.settings_balance_center),
+                    stringResource(R.string.settings_balance_right),
+                ),
             steps = 9,
         )
 
         SectionDivider()
-        SectionHeader("定时关闭")
+        SectionHeader(stringResource(R.string.settings_section_sleep_timer))
         var sleepTimerPreview by remember(sleepTimer) { mutableIntStateOf(sleepTimer) }
         SliderSettingRow(
             icon = R.drawable.ic_schedule,
-            title = "倒计时长: $sleepTimerPreview 分钟",
+            title = stringResource(R.string.sleep_timer_duration, sleepTimerPreview),
             value = sleepTimer.coerceAtMost(MAX_SLEEP_TIMER_MINUTES).toFloat(),
             onValueChange = { sleepTimerPreview = it.roundToInt() },
             onValueCommitted = { onSleepTimerChanged(it.roundToInt()) },
@@ -106,8 +114,8 @@ fun SettingsScreen(
                 )
         TimeSettingRow(
             icon = R.drawable.ic_schedule,
-            title = "指定时间关闭",
-            summary = "将在 ${stopTime.format()} 自动关闭",
+            title = stringResource(R.string.sleep_timer_stop_at),
+            summary = stringResource(R.string.sleep_timer_stop_at_summary, stopTime.format()),
             time = stopTime,
             onTimeSelected = { onSleepTimerChanged(minutesUntil(it)) },
         )
@@ -122,10 +130,10 @@ fun SettingsScreen(
         )
 
         SectionDivider()
-        SectionHeader("每日定时关闭")
+        SectionHeader(stringResource(R.string.settings_section_daily_stop))
         SwitchSettingRow(
             icon = R.drawable.ic_alarm,
-            title = "启用每日定时关闭",
+            title = stringResource(R.string.daily_stop_enable),
             summary = dailyStopSummary(dailyStop),
             checked = dailyStop.enabled,
             onCheckedChange = { onDailyStopChanged(dailyStop.copy(enabled = it)) },
@@ -133,7 +141,7 @@ fun SettingsScreen(
         val dailyStopTime = LocalTime.of(dailyStop.hour, dailyStop.minute)
         TimeSettingRow(
             icon = R.drawable.ic_schedule,
-            title = "关闭时间",
+            title = stringResource(R.string.daily_stop_time),
             summary = dailyStopTime.format(),
             time = dailyStopTime,
             onTimeSelected = {
@@ -149,6 +157,7 @@ fun SettingsScreen(
                         top = AppSpacing.sm,
                     )
         ) {
+            val weekdays = stringArrayResource(R.array.weekdays_short)
             DayOfWeek.entries.forEachIndexed { index, day ->
                 SegmentedButton(
                     checked = day in dailyStop.days,
@@ -159,22 +168,22 @@ fun SettingsScreen(
                     shape = SegmentedButtonDefaults.itemShape(index, DayOfWeek.entries.size),
                     icon = {},
                 ) {
-                    Text(day.label)
+                    Text(weekdays[day.ordinal])
                 }
             }
         }
 
         SectionDivider()
-        SectionHeader("高级功能")
+        SectionHeader(stringResource(R.string.settings_section_advanced))
         SwitchSettingRow(
             icon = R.drawable.ic_surround_sound,
-            title = "3D 空间音频 (双耳渲染)",
+            title = stringResource(R.string.settings_spatial_audio),
             checked = isSpatialAudioEnabled,
             onCheckedChange = onSpatialAudioEnabledChanged,
         )
 
         SectionDivider()
-        SectionHeader("外观与显示")
+        SectionHeader(stringResource(R.string.settings_section_appearance))
         SingleChoiceSegmentedButtonRow(
             modifier =
                 Modifier.fillMaxWidth()
@@ -190,7 +199,7 @@ fun SettingsScreen(
                     onClick = { onThemeModeChanged(mode) },
                     shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
                 ) {
-                    Text(mode.label)
+                    Text(stringResource(mode.label))
                 }
             }
         }
@@ -223,14 +232,18 @@ private fun SleepTimerControls(
                 enabled = !isTimerRunning && canStart,
                 modifier = Modifier.weight(1f),
             ) {
-                Text(if (isPaused) "继续" else "开始")
+                Text(
+                    stringResource(if (isPaused) R.string.action_resume else R.string.action_start)
+                )
             }
             OutlinedButton(
                 onClick = if (isPaused) onCancel else onPause,
                 enabled = isTimerRunning || isPaused,
                 modifier = Modifier.weight(1f),
             ) {
-                Text(if (isPaused) "取消" else "暂停")
+                Text(
+                    stringResource(if (isPaused) R.string.action_cancel else R.string.action_pause)
+                )
             }
         }
 
@@ -243,7 +256,11 @@ private fun SleepTimerControls(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    "剩余时间: %02d:%02d".format(remaining.toMinutes(), remaining.toSecondsPart()),
+                    stringResource(
+                        R.string.sleep_timer_remaining,
+                        remaining.toMinutes(),
+                        remaining.toSecondsPart(),
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text("${(progress * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium)
@@ -257,16 +274,14 @@ private fun SleepTimerControls(
     }
 }
 
-private val ThemeMode.label: String
+@get:StringRes
+private val ThemeMode.label: Int
     get() =
         when (this) {
-            ThemeMode.SYSTEM -> "跟随系统"
-            ThemeMode.LIGHT -> "浅色"
-            ThemeMode.DARK -> "深色"
+            ThemeMode.SYSTEM -> R.string.theme_system
+            ThemeMode.LIGHT -> R.string.theme_light
+            ThemeMode.DARK -> R.string.theme_dark
         }
-
-private val DayOfWeek.label: String
-    get() = "一二三四五六日"[ordinal].toString()
 
 private fun LocalTime.format(): String = "%02d:%02d".format(hour, minute)
 
@@ -277,18 +292,26 @@ private fun minutesUntil(time: LocalTime): Int {
     return Duration.between(now, target).toMinutes().toInt().coerceAtLeast(1)
 }
 
+@Composable
 private fun dailyStopSummary(schedule: DailyStopSchedule): String {
-    if (!schedule.enabled) return "到点自动停止播放，无需每天设置"
-    val nextStopAt = schedule.nextStopAt(System.currentTimeMillis()) ?: return "请至少选择一天"
+    if (!schedule.enabled) return stringResource(R.string.daily_stop_summary_disabled)
+    val nextStopAt =
+        schedule.nextStopAt(System.currentTimeMillis())
+            ?: return stringResource(R.string.daily_stop_summary_no_days)
     val nextDate = Instant.ofEpochMilli(nextStopAt).atZone(ZoneId.systemDefault()).toLocalDate()
     val today = LocalDate.now()
     val dayText =
         when (nextDate) {
-            today -> "今天"
-            today.plusDays(1) -> "明天"
-            else -> "周" + nextDate.dayOfWeek.label
+            today -> stringResource(R.string.daily_stop_today)
+            today.plusDays(1) -> stringResource(R.string.daily_stop_tomorrow)
+            else ->
+                stringResource(
+                    R.string.daily_stop_weekday,
+                    stringArrayResource(R.array.weekdays_short)[nextDate.dayOfWeek.ordinal],
+                )
         }
-    return "下次：$dayText %02d:%02d 停止播放".format(schedule.hour, schedule.minute)
+    val time = LocalTime.of(schedule.hour, schedule.minute).format()
+    return stringResource(R.string.daily_stop_summary_next, dayText, time)
 }
 
 @Preview(name = "Light", showBackground = true, heightDp = 1400)

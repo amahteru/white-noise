@@ -9,6 +9,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
+import io.github.amahteru.whitenoise.R
 
 class NoiseTileService : TileService() {
     private var controllerFuture: ListenableFuture<MediaController>? = null
@@ -77,7 +78,7 @@ class NoiseTileService : TileService() {
     private fun updateTileState(isPlaying: Boolean) {
         val tile = qsTile ?: return
         tile.state = if (isPlaying) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        tile.label = "白噪音"
+        tile.label = getString(R.string.app_name)
         tile.updateTile()
     }
 }
