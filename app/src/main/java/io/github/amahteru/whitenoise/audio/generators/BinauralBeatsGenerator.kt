@@ -1,38 +1,22 @@
 package io.github.amahteru.whitenoise.audio.generators
 
-import kotlin.math.PI
-import kotlin.math.sin
-
-class BinauralBeatsGenerator : NoiseGenerator() {
-    private var binauralPhaseL = 0.0
-    private var binauralPhaseR = 0.0
-    private var phaseIncL = 0.0
-    private var phaseIncR = 0.0
-
-    init {
-        updateSampleRate(44100.0)
-    }
-
-    override fun updateSampleRate(sr: Double) {
-        val carrier = 200.0
-        val beat = 10.0
-        phaseIncL = 2.0 * PI * (carrier - beat / 2.0) / sr
-        phaseIncR = 2.0 * PI * (carrier + beat / 2.0) / sr
-    }
+internal class BinauralBeatsGenerator(sampleRate: Double) : NoiseGenerator() {
+    private val left = SineOscillator(CARRIER_HZ - BEAT_HZ / 2.0, sampleRate)
+    private val right = SineOscillator(CARRIER_HZ + BEAT_HZ / 2.0, sampleRate)
 
     override fun reset() {
-        binauralPhaseL = 0.0
-        binauralPhaseR = 0.0
+        left.reset()
+        right.reset()
     }
 
     override fun process(whiteL: Float, whiteR: Float) {
-        binauralPhaseL += phaseIncL
-        binauralPhaseR += phaseIncR
+        outL = (left.next() * GAIN).toFloat()
+        outR = (right.next() * GAIN).toFloat()
+    }
 
-        if (binauralPhaseL > 2.0 * PI) binauralPhaseL -= 2.0 * PI
-        if (binauralPhaseR > 2.0 * PI) binauralPhaseR -= 2.0 * PI
-
-        outL = (sin(binauralPhaseL) * 0.25).toFloat()
-        outR = (sin(binauralPhaseR) * 0.25).toFloat()
+    private companion object {
+        const val CARRIER_HZ = 200.0
+        const val BEAT_HZ = 10.0
+        const val GAIN = 0.25
     }
 }

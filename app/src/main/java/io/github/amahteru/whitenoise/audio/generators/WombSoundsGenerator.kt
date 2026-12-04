@@ -1,40 +1,21 @@
 package io.github.amahteru.whitenoise.audio.generators
 
-class WombSoundsGenerator : NoiseGenerator() {
-    private val heartbeat = HeartbeatGenerator()
-    private val fluidNoise = DeepBrownNoiseGenerator()
-    private var breathPhase = 0.0
-    private var phaseInc = 0.0
-
-    init {
-        updateSampleRate(44100.0)
-    }
-
-    override fun updateSampleRate(sr: Double) {
-        heartbeat.updateSampleRate(sr)
-        fluidNoise.updateSampleRate(sr)
-        phaseInc = 0.3 / sr
-    }
+internal class WombSoundsGenerator(sampleRate: Double) : NoiseGenerator() {
+    private val heartbeat = HeartbeatGenerator(sampleRate)
+    private val fluid = deepBrownNoise()
+    private val breath = Phasor(0.3, sampleRate)
 
     override fun reset() {
         heartbeat.reset()
-        fluidNoise.reset()
-        breathPhase = 0.0
+        fluid.reset()
+        breath.reset()
     }
 
     override fun process(whiteL: Float, whiteR: Float) {
         heartbeat.process(whiteL, whiteR)
-        fluidNoise.process(whiteL, whiteR)
-
-        breathPhase += phaseInc
-        if (breathPhase >= 1.0) breathPhase -= 1.0
-
-        val breathEnvelope = 0.6 + 0.4 * smoothWave(breathPhase)
-
-        val mixedL = (heartbeat.outL * 0.7f) + (fluidNoise.outL * 0.6f * breathEnvelope.toFloat())
-        val mixedR = (heartbeat.outR * 0.7f) + (fluidNoise.outR * 0.6f * breathEnvelope.toFloat())
-
-        outL = mixedL
-        outR = mixedR
+        fluid.process(whiteL, whiteR)
+        val fluidGain = 0.6f * (0.6 + 0.4 * smoothWave(breath.next())).toFloat()
+        outL = heartbeat.outL * 0.7f + fluid.outL * fluidGain
+        outR = heartbeat.outR * 0.7f + fluid.outR * fluidGain
     }
 }

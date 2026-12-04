@@ -1,18 +1,22 @@
 package io.github.amahteru.whitenoise.audio
 
+import androidx.annotation.OptIn
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
+import androidx.media3.common.util.UnstableApi
 import java.nio.ByteBuffer
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sin
 import kotlin.math.tanh
 import io.github.amahteru.whitenoise.audio.generators.NoiseGenerator
 import io.github.amahteru.whitenoise.audio.generators.NoiseGeneratorFactory
 import io.github.amahteru.whitenoise.domain.NoiseType
 
-@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@OptIn(UnstableApi::class)
 class NoiseAudioProcessor : BaseAudioProcessor() {
     @Volatile var volume: Float = 0.5f
     @Volatile var balance: Float = 0f
@@ -22,23 +26,39 @@ class NoiseAudioProcessor : BaseAudioProcessor() {
 
     private class FadingVoice(val generator: NoiseGenerator, var baseGain: Float)
 
+    private var sampleRate = DEFAULT_SAMPLE_RATE
     private var currentNoiseType = noiseType
-
-    private var currentGenerator: NoiseGenerator = NoiseGeneratorFactory.create(noiseType)
-
+    private var currentGenerator = createGenerator(noiseType)
     private val fadingVoices = ArrayList<FadingVoice>()
+    private val random = FastRandom()
+
+    private var crossfadeProgress = 1f
+    private var crossfadeStep = 0f
+    private var lfoPhase = 0.0
+    private var lfoStep = 0.0
+    private var smoothing = 0f
+    private var headShadowL = 0f
+    private var headShadowR = 0f
+    private var gainL = 0f
+    private var gainR = 0f
+    private var spatialMix = 0f
+
+    init {
+        updateRateDependentSteps()
+    }
 
     fun initialize(type: NoiseType) {
         noiseType = type
         switchImmediately(type)
     }
 
-    private fun createGenerator(type: NoiseType): NoiseGenerator {
-        val generator = NoiseGeneratorFactory.create(type)
-        if (inputAudioFormat.sampleRate > 0) {
-            generator.updateSampleRate(inputAudioFormat.sampleRate.toDouble())
-        }
-        return generator
+    private fun createGenerator(type: NoiseType) =
+        NoiseGeneratorFactory.create(type, sampleRate.toDouble())
+
+    private fun updateRateDependentSteps() {
+        crossfadeStep = 1f / (sampleRate * CROSSFADE_SECONDS)
+        lfoStep = 2.0 * PI * SPATIAL_LFO_HZ / sampleRate
+        smoothing = (1.0 - exp(-1.0 / (GAIN_SMOOTHING_SECONDS * sampleRate))).toFloat()
     }
 
     private fun switchImmediately(type: NoiseType) {
@@ -46,7 +66,6 @@ class NoiseAudioProcessor : BaseAudioProcessor() {
         fadingVoices.clear()
         crossfadeProgress = 1f
         currentGenerator = createGenerator(type)
-        forceImmediateSwitch = false
     }
 
     private fun startCrossfade(type: NoiseType) {
@@ -58,38 +77,18 @@ class NoiseAudioProcessor : BaseAudioProcessor() {
         crossfadeProgress = 0f
     }
 
-    private var crossfadeProgress = 1f
-    private var crossfadeStep = 1f / (44100f * 1.5f)
-
-    private var lfoPhase: Double = 0.0
-    private var lfoStep: Double = 2.0 * Math.PI * 0.05 / 44100.0
-    private var headShadowL = 0f
-    private var headShadowR = 0f
-
-    private var smoothing = smoothingCoeff(44100)
-    private var gainL = 0f
-    private var gainR = 0f
-    private var spatialMix = 0f
-
-    private var rngState: Long = System.nanoTime().let { if (it == 0L) 1L else it }
-
-    override fun onConfigure(
-        inputAudioFormat: AudioProcessor.AudioFormat
-    ): AudioProcessor.AudioFormat {
-        val sr = inputAudioFormat.sampleRate
-        if (sr > 0) {
-            crossfadeStep = 1f / (sr.toFloat() * 1.5f)
-            lfoStep = 2.0 * Math.PI * 0.05 / sr.toDouble()
-            smoothing = smoothingCoeff(sr)
-            currentGenerator.updateSampleRate(sr.toDouble())
-            for (voice in fadingVoices) voice.generator.updateSampleRate(sr.toDouble())
-        }
-        return inputAudioFormat
-    }
+    override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat) = inputAudioFormat
 
     override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
-        currentGenerator.reset()
-        for (voice in fadingVoices) voice.generator.reset()
+        val rate = inputAudioFormat.sampleRate
+        if (rate > 0 && rate != sampleRate) {
+            sampleRate = rate
+            updateRateDependentSteps()
+            switchImmediately(currentNoiseType)
+        } else {
+            currentGenerator.reset()
+            for (voice in fadingVoices) voice.generator.reset()
+        }
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
@@ -110,36 +109,15 @@ class NoiseAudioProcessor : BaseAudioProcessor() {
         inputBuffer.position(inputBuffer.position() + remaining)
 
         if (currentNoiseType != noiseType) {
-            if (forceImmediateSwitch) {
-                switchImmediately(noiseType)
-            } else {
-                startCrossfade(noiseType)
-            }
-        } else {
-            forceImmediateSwitch = false
+            if (forceImmediateSwitch) switchImmediately(noiseType) else startCrossfade(noiseType)
         }
+        forceImmediateSwitch = false
 
         var i = 0
         while (i < numShorts) {
-            rngState = rngState xor (rngState shl 13)
-            rngState = rngState xor (rngState ushr 7)
-            rngState = rngState xor (rngState shl 17)
-            val centerWhite = (rngState ushr 40).toFloat() * 1.1920929E-7f - 1f
-
-            rngState = rngState xor (rngState shl 13)
-            rngState = rngState xor (rngState ushr 7)
-            rngState = rngState xor (rngState shl 17)
-            val sideWhiteL = (rngState ushr 40).toFloat() * 1.1920929E-7f - 1f
-
-            val sideWhiteR =
-                if (isStereo) {
-                    rngState = rngState xor (rngState shl 13)
-                    rngState = rngState xor (rngState ushr 7)
-                    rngState = rngState xor (rngState shl 17)
-                    (rngState ushr 40).toFloat() * 1.1920929E-7f - 1f
-                } else {
-                    sideWhiteL
-                }
+            val centerWhite = random.nextBipolar()
+            val sideWhiteL = random.nextBipolar()
+            val sideWhiteR = if (isStereo) random.nextBipolar() else sideWhiteL
 
             val whiteL = centerWhite * 0.8f + sideWhiteL * 0.6f
             val whiteR = centerWhite * 0.8f + sideWhiteR * 0.6f
@@ -169,11 +147,9 @@ class NoiseAudioProcessor : BaseAudioProcessor() {
             spatialMix += (targetSpatial - spatialMix) * smoothing
             if (isStereo && (spatialMix > 1e-4f || targetSpatial > 0f)) {
                 lfoPhase += lfoStep
-                if (lfoPhase > Math.PI * 2.0) {
-                    lfoPhase -= Math.PI * 2.0
-                }
+                if (lfoPhase > 2.0 * PI) lfoPhase -= 2.0 * PI
 
-                val lfoVal = kotlin.math.sin(lfoPhase).toFloat()
+                val lfoVal = sin(lfoPhase).toFloat()
 
                 val levelL = 1.0f - max(0f, lfoVal * 0.25f)
                 val levelR = 1.0f - max(0f, -lfoVal * 0.25f)
@@ -209,10 +185,11 @@ class NoiseAudioProcessor : BaseAudioProcessor() {
     }
 
     private companion object {
+        const val DEFAULT_SAMPLE_RATE = 44100
+        const val CROSSFADE_SECONDS = 1.5f
+        const val SPATIAL_LFO_HZ = 0.05
+        const val GAIN_SMOOTHING_SECONDS = 0.02
         const val LIMIT_KNEE = 0.8f
-
-        fun smoothingCoeff(sampleRate: Int): Float =
-            (1.0 - exp(-1.0 / (0.02 * sampleRate))).toFloat()
 
         fun softLimit(x: Float): Float {
             val magnitude = abs(x)

@@ -3,58 +3,26 @@ package io.github.amahteru.whitenoise.audio.generators
 import kotlin.math.PI
 import kotlin.math.abs
 
-class WindGenerator : NoiseGenerator() {
-    private var windLfo = 0.0
-    private var windSvfLpL = 0.0
-    private var windSvfBpL = 0.0
-    private var windSvfLpR = 0.0
-    private var windSvfBpR = 0.0
-
-    private var piOverSr = 0.0
-    private var lfoAlpha = 0.0
-
-    init {
-        updateSampleRate(44100.0)
-    }
-
-    override fun updateSampleRate(sr: Double) {
-        piOverSr = PI / sr
-        lfoAlpha = 2.0 * PI * 0.15 / sr
-    }
+internal class WindGenerator(sampleRate: Double) : NoiseGenerator() {
+    private val piOverSampleRate = PI / sampleRate
+    private val gust = OnePoleLowpass(1.0 - 2.0 * PI * 0.15 / sampleRate)
+    private val left = StateVariableFilter(1.414)
+    private val right = StateVariableFilter(1.414)
 
     override fun reset() {
-        windLfo = 0.0
-        windSvfLpL = 0.0
-        windSvfBpL = 0.0
-        windSvfLpR = 0.0
-        windSvfBpR = 0.0
+        gust.reset()
+        left.reset()
+        right.reset()
     }
 
     override fun process(whiteL: Float, whiteR: Float) {
-        val wL = whiteL.toDouble()
-        val wR = whiteR.toDouble()
-
-        windLfo += lfoAlpha * (wL - windLfo)
-
-        val gustAmplified = windLfo * 80.0
-        val softGust = gustAmplified / (1.0 + abs(gustAmplified))
-
-        val gust01 = softGust * 0.5 + 0.5
-
-        val baseFc = 80.0 + gust01 * gust01 * 170.0
-
-        val damping = 1.414
-
-        val fL = 2.0 * (baseFc * piOverSr)
-        val hpL = wL - windSvfLpL - damping * windSvfBpL
-        windSvfBpL += fL * hpL
-        windSvfLpL += fL * windSvfBpL
-
-        val hpR = wR - windSvfLpR - damping * windSvfBpR
-        windSvfBpR += fL * hpR
-        windSvfLpR += fL * windSvfBpR
-
-        outL = (windSvfLpL * 4.1).toFloat()
-        outR = (windSvfLpR * 4.1).toFloat()
+        val amplified = gust.process(whiteL.toDouble()) * 80.0
+        val gust01 = amplified / (1.0 + abs(amplified)) * 0.5 + 0.5
+        val cutoff = 80.0 + gust01 * gust01 * 170.0
+        val coefficient = 2.0 * cutoff * piOverSampleRate
+        left.process(whiteL.toDouble(), coefficient)
+        right.process(whiteR.toDouble(), coefficient)
+        outL = (left.lowpass * 4.1).toFloat()
+        outR = (right.lowpass * 4.1).toFloat()
     }
 }

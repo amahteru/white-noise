@@ -1,67 +1,43 @@
 package io.github.amahteru.whitenoise.audio.generators
 
-import kotlin.random.Random
+import io.github.amahteru.whitenoise.audio.FastRandom
 
-class OceanWavesGenerator : NoiseGenerator() {
-    private var oceanPhase = 0.0
-    private var phaseInc = 0.0
-
-    private var currentDuration = 6.0
-    private var attackRatio = 0.4
-    private var currentAmp = 1.0
-
-    private val pink = PinkNoiseGenerator()
-    private var sampleRate = 44100.0
+internal class OceanWavesGenerator(private val sampleRate: Double) : NoiseGenerator() {
+    private val pink = pinkNoise()
+    private val wave = Phasor()
+    private val random = FastRandom()
+    private var increment = 0.0
+    private var attack = 0.4
+    private var amplitude = 1.0
 
     init {
-        updateSampleRate(44100.0)
-    }
-
-    override fun updateSampleRate(sr: Double) {
-        sampleRate = sr
-        nextWave()
-    }
-
-    override fun reset() {
-        oceanPhase = 0.0
-        pink.reset()
         nextWave()
     }
 
     private fun nextWave() {
-        currentDuration = 4.0 + Random.nextDouble() * 4.0
-        phaseInc = 1.0 / (currentDuration * sampleRate)
-
-        attackRatio = 0.3 + Random.nextDouble() * 0.2
-
-        currentAmp = 0.7 + Random.nextDouble() * 0.3
+        increment = 1.0 / ((4.0 + random.nextUnit() * 4.0) * sampleRate)
+        attack = 0.3 + random.nextUnit() * 0.2
+        amplitude = 0.7 + random.nextUnit() * 0.3
     }
 
-    private fun getEnvelope(phase: Double): Double {
-        val x =
-            if (phase < attackRatio) {
-                phase / attackRatio
-            } else {
-                1.0 - (phase - attackRatio) / (1.0 - attackRatio)
-            }
+    override fun reset() {
+        pink.reset()
+        wave.reset()
+        nextWave()
+    }
 
+    private fun envelope(phase: Double): Double {
+        val x = if (phase < attack) phase / attack else 1.0 - (phase - attack) / (1.0 - attack)
         return x * x * (3.0 - 2.0 * x)
     }
 
     override fun process(whiteL: Float, whiteR: Float) {
         pink.process(whiteL, whiteR)
-
-        oceanPhase += phaseInc
-        if (oceanPhase >= 1.0) {
-            oceanPhase -= 1.0
-            nextWave()
-        }
-
-        val smooth = getEnvelope(oceanPhase)
-
-        val envelope = (smooth * 0.9 + 0.1) * currentAmp * 1.7
-
-        outL = (pink.outL * envelope).toFloat()
-        outR = (pink.outR * envelope).toFloat()
+        val previous = wave.phase
+        val phase = wave.next(increment)
+        if (phase < previous) nextWave()
+        val gain = ((envelope(phase) * 0.9 + 0.1) * amplitude * 1.7).toFloat()
+        outL = pink.outL * gain
+        outR = pink.outR * gain
     }
 }

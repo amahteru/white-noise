@@ -3,52 +3,31 @@ package io.github.amahteru.whitenoise.audio.generators
 import kotlin.math.PI
 import kotlin.math.sin
 
-class HeartbeatGenerator : NoiseGenerator() {
-    private var heartPhase = 0.0
-    private var heartTonePhase = 0.0
-    private var phaseInc = 0.0
-    private var piOverSr = 0.0
-
-    init {
-        updateSampleRate(44100.0)
-    }
-
-    override fun updateSampleRate(sr: Double) {
-        phaseInc = 1.0 / sr
-        piOverSr = PI / sr
-    }
+internal class HeartbeatGenerator(private val sampleRate: Double) : NoiseGenerator() {
+    private val beat = Phasor(1.0, sampleRate)
+    private val tone = Phasor()
 
     override fun reset() {
-        heartPhase = 0.0
-        heartTonePhase = 0.0
+        beat.reset()
+        tone.reset()
     }
 
-    private fun fastEnv(x: Double): Double {
-        return 4.0 * x * (1.0 - x)
-    }
+    private fun pulse(x: Double) = 4.0 * x * (1.0 - x)
 
     override fun process(whiteL: Float, whiteR: Float) {
-        heartPhase += phaseInc
-        if (heartPhase >= 1.0) heartPhase -= 1.0
-
-        var env = 0.0
-        var freq = 50.0
-        if (heartPhase < 0.15) {
-            val p = heartPhase / 0.15
-            env = fastEnv(p)
-            freq = 60.0 - p * 20.0
-        } else if (heartPhase > 0.3 && heartPhase < 0.4) {
-            val p = (heartPhase - 0.3) / 0.1
-            env = fastEnv(p) * 0.8
-            freq = 55.0 - p * 15.0
+        val phase = beat.next()
+        var envelope = 0.0
+        var hz = 50.0
+        if (phase < 0.15) {
+            val p = phase / 0.15
+            envelope = pulse(p)
+            hz = 60.0 - p * 20.0
+        } else if (phase > 0.3 && phase < 0.4) {
+            val p = (phase - 0.3) / 0.1
+            envelope = pulse(p) * 0.8
+            hz = 55.0 - p * 15.0
         }
-
-        heartTonePhase += freq * 2.0 * piOverSr
-        if (heartTonePhase > 2.0 * PI) heartTonePhase -= 2.0 * PI
-
-        val tone = (sin(heartTonePhase) * env * 0.85).toFloat()
-
-        outL = tone
-        outR = tone
+        outL = (sin(2.0 * PI * tone.next(hz / sampleRate)) * envelope * 0.85).toFloat()
+        outR = outL
     }
 }

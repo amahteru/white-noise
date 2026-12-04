@@ -1,32 +1,12 @@
 package io.github.amahteru.whitenoise.audio.generators
 
-import kotlin.math.PI
-import kotlin.math.sin
+internal class SolfeggioFrequenciesGenerator(sampleRate: Double) : NoiseGenerator() {
+    private val tone = SineOscillator(528.0, sampleRate)
 
-class SolfeggioFrequenciesGenerator : NoiseGenerator() {
-    private var phase = 0.0
-    private var phaseInc = 0.0
-
-    init {
-        updateSampleRate(44100.0)
-    }
-
-    override fun updateSampleRate(sr: Double) {
-        val freq = 528.0
-        phaseInc = 2.0 * PI * freq / sr
-    }
-
-    override fun reset() {
-        phase = 0.0
-    }
+    override fun reset() = tone.reset()
 
     override fun process(whiteL: Float, whiteR: Float) {
-        phase += phaseInc
-        if (phase > 2.0 * PI) phase -= 2.0 * PI
-
-        val output = (sin(phase) * 0.25).toFloat()
-
-        outL = output
-        outR = output
+        outL = (tone.next() * 0.25).toFloat()
+        outR = outL
     }
 }
