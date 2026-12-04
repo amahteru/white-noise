@@ -4,7 +4,6 @@ import android.content.res.Configuration
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -14,8 +13,8 @@ import io.github.amahteru.whitenoise.domain.NoiseType
 import io.github.amahteru.whitenoise.ui.NoiseCategory
 import io.github.amahteru.whitenoise.ui.components.NoiseCard
 import io.github.amahteru.whitenoise.ui.style
+import io.github.amahteru.whitenoise.ui.theme.AppSpacing
 import io.github.amahteru.whitenoise.ui.theme.WhiteNoiseTheme
-import io.github.amahteru.whitenoise.ui.theme.spacing
 
 @Composable
 fun SoundsScreen(
@@ -27,12 +26,12 @@ fun SoundsScreen(
     LazyColumn(
         contentPadding =
             PaddingValues(
-                start = MaterialTheme.spacing.medium,
-                end = MaterialTheme.spacing.medium,
-                top = innerPadding.calculateTopPadding() + MaterialTheme.spacing.medium,
-                bottom = innerPadding.calculateBottomPadding() + MaterialTheme.spacing.medium,
+                start = AppSpacing.lg,
+                end = AppSpacing.lg,
+                top = innerPadding.calculateTopPadding() + AppSpacing.lg,
+                bottom = innerPadding.calculateBottomPadding() + AppSpacing.lg,
             ),
-        verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.lg),
         modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

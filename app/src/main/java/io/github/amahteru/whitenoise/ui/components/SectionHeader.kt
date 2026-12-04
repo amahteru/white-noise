@@ -5,7 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import io.github.amahteru.whitenoise.ui.theme.spacing
+import io.github.amahteru.whitenoise.ui.theme.AppSpacing
 
 @Composable
 fun SectionHeader(text: String) {
@@ -15,9 +15,9 @@ fun SectionHeader(text: String) {
         color = MaterialTheme.colorScheme.primary,
         modifier =
             Modifier.padding(
-                start = MaterialTheme.spacing.medium,
-                top = MaterialTheme.spacing.small,
-                bottom = MaterialTheme.spacing.small,
+                start = AppSpacing.lg,
+                top = AppSpacing.sm,
+                bottom = AppSpacing.sm,
             ),
     )
 }

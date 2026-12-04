@@ -8,7 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
-import io.github.amahteru.whitenoise.ui.theme.spacing
+import io.github.amahteru.whitenoise.ui.theme.AppSpacing
 
 @Composable
 fun SliderSettingRow(
@@ -25,7 +25,7 @@ fun SliderSettingRow(
     ListItem(
         leadingContent = { Icon(painter = painterResource(icon), contentDescription = null) },
         supportingContent = {
-            Column(modifier = Modifier.padding(top = MaterialTheme.spacing.small)) {
+            Column(modifier = Modifier.padding(top = AppSpacing.sm)) {
                 Slider(
                     state = state,
                     onValueChange = {
@@ -36,11 +36,7 @@ fun SliderSettingRow(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (labels.isNotEmpty()) {
-                    Row(
-                        modifier =
-                            Modifier.fillMaxWidth()
-                                .padding(horizontal = MaterialTheme.spacing.small)
-                    ) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = AppSpacing.sm)) {
                         labels.forEachIndexed { index, label ->
                             Text(
                                 text = label,

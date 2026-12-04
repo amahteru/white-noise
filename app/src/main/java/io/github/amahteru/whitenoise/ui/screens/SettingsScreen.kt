@@ -16,8 +16,8 @@ import io.github.amahteru.whitenoise.ui.components.SectionHeader
 import io.github.amahteru.whitenoise.ui.components.SliderSettingRow
 import io.github.amahteru.whitenoise.ui.components.SwitchSettingRow
 import io.github.amahteru.whitenoise.ui.components.TimeSettingRow
+import io.github.amahteru.whitenoise.ui.theme.AppSpacing
 import io.github.amahteru.whitenoise.ui.theme.WhiteNoiseTheme
-import io.github.amahteru.whitenoise.ui.theme.spacing
 import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
@@ -60,9 +60,8 @@ fun SettingsScreen(
             Modifier.fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(
-                    top = innerPadding.calculateTopPadding() + MaterialTheme.spacing.medium,
-                    bottom =
-                        innerPadding.calculateBottomPadding() + MaterialTheme.spacing.extraLarge,
+                    top = innerPadding.calculateTopPadding() + AppSpacing.lg,
+                    bottom = innerPadding.calculateBottomPadding() + AppSpacing.xxl,
                 )
     ) {
         SectionHeader("音频控制")
@@ -145,9 +144,9 @@ fun SettingsScreen(
             modifier =
                 Modifier.fillMaxWidth()
                     .padding(
-                        start = MaterialTheme.spacing.medium,
-                        end = MaterialTheme.spacing.medium,
-                        top = MaterialTheme.spacing.small,
+                        start = AppSpacing.lg,
+                        end = AppSpacing.lg,
+                        top = AppSpacing.sm,
                     )
         ) {
             DayOfWeek.entries.forEachIndexed { index, day ->
@@ -180,9 +179,9 @@ fun SettingsScreen(
             modifier =
                 Modifier.fillMaxWidth()
                     .padding(
-                        start = MaterialTheme.spacing.medium,
-                        end = MaterialTheme.spacing.medium,
-                        top = MaterialTheme.spacing.small,
+                        start = AppSpacing.lg,
+                        end = AppSpacing.lg,
+                        top = AppSpacing.sm,
                     )
         ) {
             ThemeMode.entries.forEachIndexed { index, mode ->
@@ -200,7 +199,7 @@ fun SettingsScreen(
 
 @Composable
 private fun SectionDivider() {
-    HorizontalDivider(modifier = Modifier.padding(vertical = MaterialTheme.spacing.medium))
+    HorizontalDivider(modifier = Modifier.padding(vertical = AppSpacing.lg))
 }
 
 @Composable
@@ -214,10 +213,10 @@ private fun SleepTimerControls(
     onCancel: () -> Unit,
 ) {
     val isPaused = !isTimerRunning && remainingTimeMillis > 0L
-    Column(modifier = Modifier.padding(horizontal = MaterialTheme.spacing.medium)) {
+    Column(modifier = Modifier.padding(horizontal = AppSpacing.lg)) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = MaterialTheme.spacing.medium),
-            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
+            modifier = Modifier.fillMaxWidth().padding(top = AppSpacing.lg),
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.lg),
         ) {
             Button(
                 onClick = onStart,
@@ -240,7 +239,7 @@ private fun SleepTimerControls(
             val progress = (remainingTimeMillis.toFloat() / total).coerceIn(0f, 1f)
             val remaining = Duration.ofMillis(remainingTimeMillis)
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = MaterialTheme.spacing.medium),
+                modifier = Modifier.fillMaxWidth().padding(top = AppSpacing.lg),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
@@ -251,7 +250,7 @@ private fun SleepTimerControls(
             }
             LinearProgressIndicator(
                 progress = { progress },
-                modifier = Modifier.fillMaxWidth().padding(top = MaterialTheme.spacing.small),
+                modifier = Modifier.fillMaxWidth().padding(top = AppSpacing.sm),
                 strokeCap = StrokeCap.Round,
             )
         }
