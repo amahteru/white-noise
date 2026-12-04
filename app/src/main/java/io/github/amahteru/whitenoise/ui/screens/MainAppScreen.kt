@@ -117,6 +117,7 @@ fun MainAppScreen(uiState: NoiseUiState, viewModel: NoiseViewModel) {
                 onBalanceChanged = { viewModel.setBalance(it) },
                 sleepTimer = uiState.settings.sleepTimerMinutes,
                 onSleepTimerChanged = { viewModel.setSleepTimerMinutes(it) },
+                onStopTimeSelected = { viewModel.setStopTime(it) },
                 isTimerRunning = uiState.isTimerRunning,
                 onStartTimer = { viewModel.startTimer() },
                 onPauseTimer = { viewModel.pauseTimer() },

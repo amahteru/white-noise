@@ -25,7 +25,6 @@ import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import kotlin.math.roundToInt
@@ -45,6 +44,7 @@ fun SettingsScreen(
     onBalanceChanged: (Float) -> Unit,
     sleepTimer: Int,
     onSleepTimerChanged: (Int) -> Unit,
+    onStopTimeSelected: (LocalTime) -> Unit,
     isTimerRunning: Boolean,
     onStartTimer: () -> Unit,
     onPauseTimer: () -> Unit,
@@ -117,7 +117,7 @@ fun SettingsScreen(
             title = stringResource(R.string.sleep_timer_stop_at),
             summary = stringResource(R.string.sleep_timer_stop_at_summary, stopTime.format()),
             time = stopTime,
-            onTimeSelected = { onSleepTimerChanged(minutesUntil(it)) },
+            onTimeSelected = onStopTimeSelected,
         )
         SleepTimerControls(
             isTimerRunning = isTimerRunning,
@@ -285,13 +285,6 @@ private val ThemeMode.label: Int
 
 private fun LocalTime.format(): String = "%02d:%02d".format(hour, minute)
 
-private fun minutesUntil(time: LocalTime): Int {
-    val now = LocalDateTime.now()
-    val today = now.toLocalDate().atTime(time)
-    val target = if (today.isBefore(now)) today.plusDays(1) else today
-    return Duration.between(now, target).toMinutes().toInt().coerceAtLeast(1)
-}
-
 @Composable
 private fun dailyStopSummary(schedule: DailyStopSchedule): String {
     if (!schedule.enabled) return stringResource(R.string.daily_stop_summary_disabled)
@@ -335,6 +328,7 @@ private fun SettingsScreenPreview() {
                 onBalanceChanged = {},
                 sleepTimer = 30,
                 onSleepTimerChanged = {},
+                onStopTimeSelected = {},
                 isTimerRunning = true,
                 onStartTimer = {},
                 onPauseTimer = {},
