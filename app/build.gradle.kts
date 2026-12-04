@@ -1,9 +1,19 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("com.google.dagger.hilt.android")
     id("com.google.devtools.ksp")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+val localProperties =
+    Properties().apply {
+        rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
+    }
+
+fun signingProperty(env: String, property: String): String? =
+    (System.getenv(env) ?: localProperties.getProperty(property))?.takeIf { it.isNotBlank() }
 
 android {
     namespace = "io.github.amahteru.whitenoise"
@@ -17,25 +27,21 @@ android {
         versionName = "1.0"
     }
 
-    signingConfigs {
-        create("release") {
-            storeFile = file("keystore.jks")
-            storePassword = "password"
-            keyAlias = "release"
-            keyPassword = "password"
+    val releaseSigning =
+        signingProperty("SIGNING_STORE_FILE", "signing.storeFile")?.let { storePath ->
+            signingConfigs.create("release") {
+                storeFile = file(storePath)
+                storePassword = signingProperty("SIGNING_STORE_PASSWORD", "signing.storePassword")
+                keyAlias = signingProperty("SIGNING_KEY_ALIAS", "signing.keyAlias")
+                keyPassword = signingProperty("SIGNING_KEY_PASSWORD", "signing.keyPassword")
+            }
         }
-    }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            val isCI = System.getenv("CI") == "true"
-            if (isCI) {
-                signingConfig = signingConfigs.getByName("debug")
-            } else {
-                signingConfig = signingConfigs.getByName("release")
-            }
+            signingConfig = releaseSigning ?: signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
