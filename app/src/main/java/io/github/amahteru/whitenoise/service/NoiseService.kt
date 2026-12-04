@@ -92,7 +92,6 @@ class NoiseService : MediaSessionService() {
                 val hasExternalDevice = addedDevices?.any { it.isExternalDevice() } == true
                 if (hasExternalDevice && isPausedByDeviceDisconnect) {
                     isPausedByDeviceDisconnect = false
-                    // Only a quick reconnect resumes; hours later it may be a car or speaker.
                     if (
                         SystemClock.elapsedRealtime() - deviceDisconnectedAt >
                             RESUME_AFTER_DISCONNECT_WINDOW_MILLIS
@@ -344,7 +343,6 @@ class NoiseService : MediaSessionService() {
         fadeJob?.cancel()
         isPausing = false
         if (player.playWhenReady && player.playbackState == Player.STATE_READY) {
-            // Already playing (or mid fade-out): ramp back from the current level, no restart.
             isPausedByCall = false
             fadeJob = serviceScope.launch { followTimerVolume(1000L) }
             return
@@ -390,10 +388,6 @@ class NoiseService : MediaSessionService() {
             .takeIf { it > 0L }
             ?.coerceAtMost(TimerManager.FADE_OUT_MILLIS) ?: TimerManager.FADE_OUT_MILLIS
 
-    /**
-     * Ramps from the current volume onto the timer's fade curve, then keeps tracking that curve.
-     * Everything is derived from the clock, so the volume reaches 0 exactly when the timer ends.
-     */
     private suspend fun followTimerVolume(rampMs: Long) {
         val from = player.volume
         val start = SystemClock.uptimeMillis()

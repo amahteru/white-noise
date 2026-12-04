@@ -45,7 +45,6 @@ class TimerManager @Inject constructor(private val settingsDataStore: SettingsDa
 
     @Volatile private var endTimeMillis = 0L
 
-    /** Remaining time computed from the wall clock, unlike [activeRemainingMillis] which ticks once a second. */
     fun currentRemainingMillis(): Long {
         if (!_isTimerRunning.value) return _activeRemainingMillis.value
         return (endTimeMillis - System.currentTimeMillis()).coerceAtLeast(0L)

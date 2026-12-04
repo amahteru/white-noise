@@ -26,8 +26,6 @@ class NoiseAudioProcessor : BaseAudioProcessor() {
 
     private var currentGenerator: NoiseGenerator = NoiseGeneratorFactory.create(noiseType)
 
-    // Each fading voice plays at baseGain * (1 - crossfadeProgress); the bases sum to 1, so a
-    // switch in the middle of a crossfade keeps every voice's gain continuous.
     private val fadingVoices = ArrayList<FadingVoice>()
 
     fun initialize(type: NoiseType) {
@@ -68,7 +66,6 @@ class NoiseAudioProcessor : BaseAudioProcessor() {
     private var headShadowL = 0f
     private var headShadowR = 0f
 
-    // Per-sample smoothing so volume, balance and spatial changes never step mid-waveform.
     private var smoothing = smoothingCoeff(44100)
     private var gainL = 0f
     private var gainR = 0f
@@ -217,7 +214,6 @@ class NoiseAudioProcessor : BaseAudioProcessor() {
         fun smoothingCoeff(sampleRate: Int): Float =
             (1.0 - exp(-1.0 / (0.02 * sampleRate))).toFloat()
 
-        // Transparent below the knee, then saturates smoothly towards ±1 instead of hard clipping.
         fun softLimit(x: Float): Float {
             val magnitude = abs(x)
             if (magnitude <= LIMIT_KNEE) return x
