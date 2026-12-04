@@ -21,6 +21,7 @@ import java.util.Calendar
 import kotlin.math.roundToInt
 import io.github.amahteru.whitenoise.R
 import io.github.amahteru.whitenoise.domain.DailyStopSchedule
+import io.github.amahteru.whitenoise.domain.ThemeMode
 import io.github.amahteru.whitenoise.ui.components.SliderSettingRow
 import io.github.amahteru.whitenoise.ui.theme.WhiteNoiseTheme
 import io.github.amahteru.whitenoise.ui.theme.spacing
@@ -43,8 +44,8 @@ fun SettingsScreen(
     onCancelTimer: () -> Unit,
     remainingTimeMillis: Long,
     totalTimeMillis: Long,
-    themeMode: String,
-    onThemeModeChanged: (String) -> Unit,
+    themeMode: ThemeMode,
+    onThemeModeChanged: (ThemeMode) -> Unit,
     isSpatialAudioEnabled: Boolean,
     onSpatialAudioEnabledChanged: (Boolean) -> Unit,
     dailyStop: DailyStopSchedule,
@@ -370,16 +371,18 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.spacing.medium),
             contentAlignment = Alignment.Center
         ) {
-            val options = listOf("System" to "跟随系统", "Light" to "浅色", "Dark" to "深色")
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                options.forEachIndexed { index, (mode, label) ->
+                ThemeMode.entries.forEachIndexed { index, mode ->
                     SegmentedButton(
                         selected = themeMode == mode,
                         onClick = { onThemeModeChanged(mode) },
                         shape =
-                            SegmentedButtonDefaults.itemShape(index = index, count = options.size)
+                            SegmentedButtonDefaults.itemShape(
+                                index = index,
+                                count = ThemeMode.entries.size
+                            )
                     ) {
-                        Text(label)
+                        Text(mode.label)
                     }
                 }
             }
@@ -388,6 +391,14 @@ fun SettingsScreen(
         Spacer(modifier = Modifier.height(MaterialTheme.spacing.extraLarge))
     }
 }
+
+private val ThemeMode.label: String
+    get() =
+        when (this) {
+            ThemeMode.SYSTEM -> "跟随系统"
+            ThemeMode.LIGHT -> "浅色"
+            ThemeMode.DARK -> "深色"
+        }
 
 private val dayLabels = listOf("一", "二", "三", "四", "五", "六", "日")
 
@@ -477,7 +488,7 @@ private fun SettingsScreenPreview() {
                 onCancelTimer = {},
                 remainingTimeMillis = 12 * 60000L + 34000L,
                 totalTimeMillis = 30 * 60000L,
-                themeMode = "System",
+                themeMode = ThemeMode.SYSTEM,
                 onThemeModeChanged = {},
                 isSpatialAudioEnabled = true,
                 onSpatialAudioEnabledChanged = {},

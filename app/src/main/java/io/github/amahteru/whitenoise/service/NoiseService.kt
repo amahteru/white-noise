@@ -30,12 +30,14 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import io.github.amahteru.whitenoise.audio.NoiseAudioProcessor
 import io.github.amahteru.whitenoise.data.SettingsDataStore
+import io.github.amahteru.whitenoise.domain.Settings
 import io.github.amahteru.whitenoise.domain.TimerEvent
 import io.github.amahteru.whitenoise.domain.TimerManager
 
@@ -232,35 +234,31 @@ class NoiseService : MediaSessionService() {
         val silenceSource = SilenceMediaSource(durationUs)
 
         serviceScope.launch {
-            val initialVolume = settingsDataStore.volumeFlow.first()
-            val initialNoiseType = settingsDataStore.noiseTypeFlow.first()
-            val initialBalance = settingsDataStore.balanceFlow.first()
-            val initialSpatial = settingsDataStore.spatialAudioFlow.first()
+            val settings = settingsDataStore.settings
+            val initial = settings.first()
 
-            noiseProcessor.volume = initialVolume
-            noiseProcessor.initialize(initialNoiseType)
-            noiseProcessor.balance = initialBalance
-            noiseProcessor.isSpatialAudioEnabled = initialSpatial
+            noiseProcessor.volume = initial.volume
+            noiseProcessor.initialize(initial.noiseType)
+            noiseProcessor.balance = initial.balance
+            noiseProcessor.isSpatialAudioEnabled = initial.isSpatialAudioEnabled
 
             player.setMediaSource(silenceSource)
             player.prepare()
             playerReady.complete(Unit)
 
-            fun <T> applySetting(flow: Flow<T>, apply: (T) -> Unit) = launch {
-                flow.collect {
+            fun <T> applySetting(select: (Settings) -> T, apply: (T) -> Unit) = launch {
+                settings.map(select).distinctUntilChanged().collect {
                     apply(it)
                     flushPlayerBufferIfNotPlaying()
                 }
             }
-            applySetting(settingsDataStore.volumeFlow) { noiseProcessor.volume = it }
-            applySetting(settingsDataStore.noiseTypeFlow) {
+            applySetting(Settings::volume) { noiseProcessor.volume = it }
+            applySetting(Settings::noiseType) {
                 noiseProcessor.forceImmediateSwitch = !player.isPlaying
                 noiseProcessor.noiseType = it
             }
-            applySetting(settingsDataStore.balanceFlow) { noiseProcessor.balance = it }
-            applySetting(settingsDataStore.spatialAudioFlow) {
-                noiseProcessor.isSpatialAudioEnabled = it
-            }
+            applySetting(Settings::balance) { noiseProcessor.balance = it }
+            applySetting(Settings::isSpatialAudioEnabled) { noiseProcessor.isSpatialAudioEnabled = it }
 
             launch {
                 timerManager.timerEvents.collect { event ->
@@ -277,7 +275,7 @@ class NoiseService : MediaSessionService() {
             }
 
             launch {
-                settingsDataStore.dailyStopFlow.collectLatest { schedule ->
+                settings.map { it.dailyStop }.distinctUntilChanged().collectLatest { schedule ->
                     var handledStopAt = 0L
                     while (true) {
                         val now = System.currentTimeMillis()

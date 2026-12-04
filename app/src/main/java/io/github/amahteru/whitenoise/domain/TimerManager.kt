@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import io.github.amahteru.whitenoise.data.SettingsDataStore
 
@@ -118,25 +117,23 @@ class TimerManager @Inject constructor(private val settingsDataStore: SettingsDa
     }
 
     private fun persist(endTime: Long, remaining: Long, totalMillis: Long? = null) {
-        scope.launch { settingsDataStore.saveTimerState(endTime, remaining, totalMillis) }
+        scope.launch { settingsDataStore.saveTimer(endTime, remaining, totalMillis) }
     }
 
     private suspend fun restore() {
-        val total = settingsDataStore.totalTimerMillisFlow.first()
-        val endTime = settingsDataStore.timerEndTimeFlow.first()
-        val remaining = settingsDataStore.timerRemainingFlow.first()
+        val saved = settingsDataStore.readTimer()
 
         if (_isTimerRunning.value || _totalTimerMillis.value > 0L) return
 
         when {
-            endTime > System.currentTimeMillis() -> {
-                _totalTimerMillis.value = total
-                startTicker(endTime)
+            saved.endTime > System.currentTimeMillis() -> {
+                _totalTimerMillis.value = saved.total
+                startTicker(saved.endTime)
             }
-            endTime > 0L -> clearTimer()
-            remaining > 0L -> {
-                _totalTimerMillis.value = total
-                _activeRemainingMillis.value = remaining
+            saved.endTime > 0L -> clearTimer()
+            saved.remaining > 0L -> {
+                _totalTimerMillis.value = saved.total
+                _activeRemainingMillis.value = saved.remaining
             }
         }
     }

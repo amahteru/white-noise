@@ -15,19 +15,15 @@ import kotlinx.coroutines.launch
 import io.github.amahteru.whitenoise.data.SettingsDataStore
 import io.github.amahteru.whitenoise.domain.DailyStopSchedule
 import io.github.amahteru.whitenoise.domain.NoiseType
+import io.github.amahteru.whitenoise.domain.Settings
+import io.github.amahteru.whitenoise.domain.ThemeMode
 import io.github.amahteru.whitenoise.domain.TimerManager
 import io.github.amahteru.whitenoise.service.NoiseService
 import io.github.amahteru.whitenoise.service.sendFadePlayPause
 import io.github.amahteru.whitenoise.service.sendLiveValue
 
 data class NoiseUiState(
-    val volume: Float = 0.5f,
-    val balance: Float = 0f,
-    val noiseType: NoiseType = NoiseType.WHITE,
-    val sleepTimerMinutes: Int = 0,
-    val themeMode: String = "System",
-    val isSpatialAudioEnabled: Boolean = false,
-    val dailyStop: DailyStopSchedule = DailyStopSchedule(),
+    val settings: Settings = Settings(),
     val isPlaying: Boolean = false,
     val activeRemainingMillis: Long = 0L,
     val totalTimerMillis: Long = 0L,
@@ -44,36 +40,16 @@ constructor(private val dataStore: SettingsDataStore, private val timerManager: 
 
     private val _isPlaying = MutableStateFlow(false)
 
-    private val settingsFlow =
-        combine<Any, NoiseUiState>(
-            dataStore.volumeFlow,
-            dataStore.balanceFlow,
-            dataStore.noiseTypeFlow,
-            dataStore.sleepTimerFlow,
-            dataStore.themeModeFlow,
-            dataStore.spatialAudioFlow,
-            dataStore.dailyStopFlow
-        ) { values ->
-            NoiseUiState(
-                volume = values[0] as Float,
-                balance = values[1] as Float,
-                noiseType = values[2] as NoiseType,
-                sleepTimerMinutes = values[3] as Int,
-                themeMode = values[4] as String,
-                isSpatialAudioEnabled = values[5] as Boolean,
-                dailyStop = values[6] as DailyStopSchedule
-            )
-        }
-
     val uiState: StateFlow<NoiseUiState> =
         combine(
-                settingsFlow,
+                dataStore.settings,
                 _isPlaying,
                 timerManager.activeRemainingMillis,
                 timerManager.totalTimerMillis,
                 timerManager.isTimerRunning
             ) { settings, isPlaying, remaining, total, isTimerRunning ->
-                settings.copy(
+                NoiseUiState(
+                    settings = settings,
                     isPlaying = isPlaying,
                     activeRemainingMillis = remaining,
                     totalTimerMillis = total,
@@ -139,7 +115,7 @@ constructor(private val dataStore: SettingsDataStore, private val timerManager: 
         viewModelScope.launch { dataStore.saveSleepTimer(minutes) }
     }
 
-    fun setThemeMode(mode: String) {
+    fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { dataStore.saveThemeMode(mode) }
     }
 
@@ -152,7 +128,7 @@ constructor(private val dataStore: SettingsDataStore, private val timerManager: 
     }
 
     fun startTimer() {
-        timerManager.startOrResume(uiState.value.sleepTimerMinutes * 60_000L)
+        timerManager.startOrResume(uiState.value.settings.sleepTimerMinutes * 60_000L)
     }
 
     fun pauseTimer() {

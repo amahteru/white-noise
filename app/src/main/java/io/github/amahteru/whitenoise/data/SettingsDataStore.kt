@@ -1,7 +1,6 @@
 package io.github.amahteru.whitenoise.data
 
 import android.content.Context
-import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -16,91 +15,101 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import io.github.amahteru.whitenoise.domain.DailyStopSchedule
 import io.github.amahteru.whitenoise.domain.NoiseType
+import io.github.amahteru.whitenoise.domain.Settings
+import io.github.amahteru.whitenoise.domain.ThemeMode
 
-val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+private val Context.dataStore by preferencesDataStore(name = "settings")
+
+data class PersistedTimer(val endTime: Long, val remaining: Long, val total: Long)
 
 @Singleton
-class SettingsDataStore @Inject constructor(@ApplicationContext private val context: Context) {
-    companion object {
-        val VOLUME_KEY = floatPreferencesKey("volume")
-        val NOISE_TYPE_KEY = stringPreferencesKey("noise_type")
-        val SLEEP_TIMER_KEY = intPreferencesKey("sleep_timer")
-        val TIMER_END_TIME_KEY = longPreferencesKey("timer_end_time")
-        val TIMER_REMAINING_KEY = longPreferencesKey("timer_remaining")
-        val TOTAL_TIMER_MILLIS_KEY = longPreferencesKey("total_timer_millis")
-        val BALANCE_KEY = floatPreferencesKey("balance")
-        val THEME_MODE_KEY = stringPreferencesKey("theme_mode")
-        val SPATIAL_AUDIO_KEY = booleanPreferencesKey("spatial_audio")
-        val DAILY_STOP_ENABLED_KEY = booleanPreferencesKey("daily_stop_enabled")
-        val DAILY_STOP_MINUTE_KEY = intPreferencesKey("daily_stop_minute")
-        val DAILY_STOP_DAYS_KEY = intPreferencesKey("daily_stop_days")
-    }
+class SettingsDataStore @Inject constructor(@ApplicationContext context: Context) {
+    private val dataStore = context.dataStore
 
-    private fun <T> flowOf(key: Preferences.Key<T>, default: T): Flow<T> =
-        context.dataStore.data.map { it[key] ?: default }.distinctUntilChanged()
+    val settings: Flow<Settings> = dataStore.data.map { it.toSettings() }.distinctUntilChanged()
 
-    private suspend fun <T> save(key: Preferences.Key<T>, value: T) {
-        context.dataStore.edit { it[key] = value }
-    }
+    suspend fun saveVolume(volume: Float) = save(VOLUME, volume)
 
-    val volumeFlow: Flow<Float> = flowOf(VOLUME_KEY, 0.5f)
+    suspend fun saveBalance(balance: Float) = save(BALANCE, balance)
 
-    val noiseTypeFlow: Flow<NoiseType> =
-        flowOf(NOISE_TYPE_KEY, NoiseType.WHITE.name)
-            .map { name -> NoiseType.entries.firstOrNull { it.name == name } ?: NoiseType.WHITE }
+    suspend fun saveNoiseType(noiseType: NoiseType) = save(NOISE_TYPE, noiseType.name)
 
-    val sleepTimerFlow: Flow<Int> = flowOf(SLEEP_TIMER_KEY, 0)
-    val timerEndTimeFlow: Flow<Long> = flowOf(TIMER_END_TIME_KEY, 0L)
-    val timerRemainingFlow: Flow<Long> = flowOf(TIMER_REMAINING_KEY, 0L)
-    val totalTimerMillisFlow: Flow<Long> = flowOf(TOTAL_TIMER_MILLIS_KEY, 0L)
-    val balanceFlow: Flow<Float> = flowOf(BALANCE_KEY, 0f)
-    val themeModeFlow: Flow<String> = flowOf(THEME_MODE_KEY, "System")
-    val spatialAudioFlow: Flow<Boolean> = flowOf(SPATIAL_AUDIO_KEY, false)
+    suspend fun saveSleepTimer(minutes: Int) = save(SLEEP_TIMER, minutes)
 
-    val dailyStopFlow: Flow<DailyStopSchedule> =
-        context.dataStore.data
-            .map { prefs ->
-                val default = DailyStopSchedule()
-                DailyStopSchedule(
-                    enabled = prefs[DAILY_STOP_ENABLED_KEY] ?: default.enabled,
-                    minuteOfDay = prefs[DAILY_STOP_MINUTE_KEY] ?: default.minuteOfDay,
-                    days =
-                        prefs[DAILY_STOP_DAYS_KEY]?.let { mask ->
-                            DayOfWeek.entries.filter { mask and (1 shl it.ordinal) != 0 }.toSet()
-                        } ?: default.days
-                )
-            }
-            .distinctUntilChanged()
+    suspend fun saveThemeMode(mode: ThemeMode) = save(THEME_MODE, mode.name)
 
-    suspend fun saveVolume(volume: Float) = save(VOLUME_KEY, volume)
-
-    suspend fun saveNoiseType(noiseType: NoiseType) = save(NOISE_TYPE_KEY, noiseType.name)
-
-    suspend fun saveSleepTimer(minutes: Int) = save(SLEEP_TIMER_KEY, minutes)
-
-    suspend fun saveBalance(balance: Float) = save(BALANCE_KEY, balance)
-
-    suspend fun saveThemeMode(mode: String) = save(THEME_MODE_KEY, mode)
-
-    suspend fun saveSpatialAudio(enabled: Boolean) = save(SPATIAL_AUDIO_KEY, enabled)
+    suspend fun saveSpatialAudio(enabled: Boolean) = save(SPATIAL_AUDIO, enabled)
 
     suspend fun saveDailyStop(schedule: DailyStopSchedule) {
-        context.dataStore.edit {
-            it[DAILY_STOP_ENABLED_KEY] = schedule.enabled
-            it[DAILY_STOP_MINUTE_KEY] = schedule.minuteOfDay
-            it[DAILY_STOP_DAYS_KEY] =
-                schedule.days.fold(0) { mask, day -> mask or (1 shl day.ordinal) }
+        dataStore.edit {
+            it[DAILY_STOP_ENABLED] = schedule.enabled
+            it[DAILY_STOP_MINUTE] = schedule.minuteOfDay
+            it[DAILY_STOP_DAYS] = schedule.days.fold(0) { mask, day -> mask or (1 shl day.ordinal) }
         }
     }
 
-    suspend fun saveTimerState(endTime: Long, remaining: Long, totalMillis: Long? = null) {
-        context.dataStore.edit {
-            it[TIMER_END_TIME_KEY] = endTime
-            it[TIMER_REMAINING_KEY] = remaining
-            if (totalMillis != null) it[TOTAL_TIMER_MILLIS_KEY] = totalMillis
+    suspend fun readTimer(): PersistedTimer =
+        dataStore.data.first().let {
+            PersistedTimer(
+                endTime = it[TIMER_END_TIME] ?: 0L,
+                remaining = it[TIMER_REMAINING] ?: 0L,
+                total = it[TOTAL_TIMER_MILLIS] ?: 0L
+            )
         }
+
+    suspend fun saveTimer(endTime: Long, remaining: Long, total: Long? = null) {
+        dataStore.edit {
+            it[TIMER_END_TIME] = endTime
+            it[TIMER_REMAINING] = remaining
+            if (total != null) it[TOTAL_TIMER_MILLIS] = total
+        }
+    }
+
+    private suspend fun <T> save(key: Preferences.Key<T>, value: T) {
+        dataStore.edit { it[key] = value }
+    }
+
+    private fun Preferences.toSettings(): Settings {
+        val default = Settings()
+        val defaultStop = default.dailyStop
+        return Settings(
+            volume = this[VOLUME] ?: default.volume,
+            balance = this[BALANCE] ?: default.balance,
+            noiseType = this[NOISE_TYPE].toEnumOrNull<NoiseType>() ?: default.noiseType,
+            sleepTimerMinutes = this[SLEEP_TIMER] ?: default.sleepTimerMinutes,
+            themeMode = this[THEME_MODE].toEnumOrNull<ThemeMode>() ?: default.themeMode,
+            isSpatialAudioEnabled = this[SPATIAL_AUDIO] ?: default.isSpatialAudioEnabled,
+            dailyStop =
+                DailyStopSchedule(
+                    enabled = this[DAILY_STOP_ENABLED] ?: defaultStop.enabled,
+                    minuteOfDay = this[DAILY_STOP_MINUTE] ?: defaultStop.minuteOfDay,
+                    days =
+                        this[DAILY_STOP_DAYS]?.let { mask ->
+                            DayOfWeek.entries.filter { mask and (1 shl it.ordinal) != 0 }.toSet()
+                        } ?: defaultStop.days
+                )
+        )
+    }
+
+    private inline fun <reified T : Enum<T>> String?.toEnumOrNull(): T? =
+        enumValues<T>().firstOrNull { it.name.equals(this, ignoreCase = true) }
+
+    private companion object {
+        val VOLUME = floatPreferencesKey("volume")
+        val BALANCE = floatPreferencesKey("balance")
+        val NOISE_TYPE = stringPreferencesKey("noise_type")
+        val SLEEP_TIMER = intPreferencesKey("sleep_timer")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val SPATIAL_AUDIO = booleanPreferencesKey("spatial_audio")
+        val DAILY_STOP_ENABLED = booleanPreferencesKey("daily_stop_enabled")
+        val DAILY_STOP_MINUTE = intPreferencesKey("daily_stop_minute")
+        val DAILY_STOP_DAYS = intPreferencesKey("daily_stop_days")
+        val TIMER_END_TIME = longPreferencesKey("timer_end_time")
+        val TIMER_REMAINING = longPreferencesKey("timer_remaining")
+        val TOTAL_TIMER_MILLIS = longPreferencesKey("total_timer_millis")
     }
 }

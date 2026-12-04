@@ -26,6 +26,7 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import dagger.hilt.android.AndroidEntryPoint
+import io.github.amahteru.whitenoise.domain.ThemeMode
 import io.github.amahteru.whitenoise.service.NoiseService
 import io.github.amahteru.whitenoise.ui.screens.MainAppScreen
 import io.github.amahteru.whitenoise.ui.theme.WhiteNoiseTheme
@@ -66,25 +67,26 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val uiState by viewModel.uiState.collectAsState()
+            val themeMode = uiState.settings.themeMode
 
             if (!uiState.isLoading) {
-                LaunchedEffect(uiState.themeMode) {
+                LaunchedEffect(themeMode) {
                     getSystemService(UiModeManager::class.java)
                         .setApplicationNightMode(
-                            when (uiState.themeMode) {
-                                "Dark" -> UiModeManager.MODE_NIGHT_YES
-                                "Light" -> UiModeManager.MODE_NIGHT_NO
-                                else -> UiModeManager.MODE_NIGHT_AUTO
+                            when (themeMode) {
+                                ThemeMode.SYSTEM -> UiModeManager.MODE_NIGHT_AUTO
+                                ThemeMode.LIGHT -> UiModeManager.MODE_NIGHT_NO
+                                ThemeMode.DARK -> UiModeManager.MODE_NIGHT_YES
                             }
                         )
                 }
             }
 
             val darkTheme =
-                when (uiState.themeMode) {
-                    "Dark" -> true
-                    "Light" -> false
-                    else -> isSystemInDarkTheme()
+                when (themeMode) {
+                    ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                    ThemeMode.LIGHT -> false
+                    ThemeMode.DARK -> true
                 }
 
             DisposableEffect(darkTheme) {

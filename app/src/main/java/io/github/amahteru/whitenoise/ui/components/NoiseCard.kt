@@ -1,6 +1,5 @@
 package io.github.amahteru.whitenoise.ui.components
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.*
@@ -9,15 +8,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import io.github.amahteru.whitenoise.R
+import io.github.amahteru.whitenoise.ui.NoiseStyle
 
 @Composable
-fun NoiseCard(
-    name: String,
-    @DrawableRes icon: Int,
-    iconTint: androidx.compose.ui.graphics.Color? = null,
-    isSelected: Boolean,
-    onClick: () -> Unit
-) {
+fun NoiseCard(style: NoiseStyle, isSelected: Boolean, onClick: () -> Unit) {
     ListItem(
         modifier =
             Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClick = onClick),
@@ -30,13 +24,13 @@ fun NoiseCard(
                     if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer
                     else MaterialTheme.colorScheme.onSurface
             ),
-        headlineContent = { Text(text = name) },
+        headlineContent = { Text(text = style.label) },
         leadingContent = {
             Icon(
-                painter = painterResource(icon),
+                painter = painterResource(style.icon),
                 contentDescription = null,
                 tint =
-                    iconTint
+                    style.tint
                         ?: if (isSelected) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSurfaceVariant
             )

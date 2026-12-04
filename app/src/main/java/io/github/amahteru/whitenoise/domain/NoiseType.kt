@@ -1,24 +1,24 @@
 package io.github.amahteru.whitenoise.domain
 
 enum class NoiseType {
-    WHITE,
-    PINK,
-    BROWN,
+    BLACK,
     DEEP_BROWN,
+    BROWN,
+    PINK,
+    WHITE,
     BLUE,
     VIOLET,
-    GREY,
     GREEN,
-    BLACK,
+    GREY,
     VELVET,
     OCEAN_WAVES,
     BINAURAL_BEATS,
-    WIND,
-    AIRPLANE_CABIN,
-    HEARTBEAT,
     ISOCHRONIC_TONES,
     SOLFEGGIO_FREQUENCIES,
     WOMB_SOUNDS,
+    WIND,
+    AIRPLANE_CABIN,
+    HEARTBEAT,
     RAIN,
     CAMPFIRE
 }
