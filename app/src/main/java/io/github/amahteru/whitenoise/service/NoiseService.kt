@@ -284,7 +284,7 @@ class NoiseService : MediaSessionService() {
                             val stopAt = schedule.nextStopAt(now) ?: break
                             val untilStop = stopAt - now
                             if (
-                                untilStop <= TimerManager.FADE_OUT_MILLIS &&
+                                untilStop <= TimerManager.FADE_WINDOW_MILLIS &&
                                     stopAt != handledStopAt &&
                                     player.isPlaying
                             ) {
@@ -292,7 +292,7 @@ class NoiseService : MediaSessionService() {
                                 stopAtScheduledTime(untilStop)
                             }
                             delay(
-                                (untilStop - TimerManager.FADE_OUT_MILLIS).coerceIn(
+                                (untilStop - TimerManager.FADE_WINDOW_MILLIS).coerceIn(
                                     DAILY_STOP_MIN_POLL_MILLIS,
                                     DAILY_STOP_MAX_POLL_MILLIS,
                                 )
@@ -382,7 +382,7 @@ class NoiseService : MediaSessionService() {
     private fun fadeWindowMillis(): Long =
         timerManager.totalTimerMillis.value
             .takeIf { it > 0L }
-            ?.coerceAtMost(TimerManager.FADE_OUT_MILLIS) ?: TimerManager.FADE_OUT_MILLIS
+            ?.coerceAtMost(TimerManager.FADE_WINDOW_MILLIS) ?: TimerManager.FADE_WINDOW_MILLIS
 
     private suspend fun followTimerVolume() =
         rampVolume(FADE_IN_MILLIS, target = ::timerVolume, holdWhile = ::isInTimerFade)
