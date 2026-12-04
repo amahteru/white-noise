@@ -10,7 +10,6 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 
-@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class NoiseTileService : TileService() {
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var mediaController: MediaController? = null

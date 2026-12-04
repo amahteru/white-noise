@@ -24,6 +24,7 @@ enum class TimerEvent {
 class TimerManager @Inject constructor(private val settingsDataStore: SettingsDataStore) {
     companion object {
         const val FADE_OUT_MILLIS = 60_000L
+        private const val TICK_MILLIS = 1_000L
     }
 
     private val _activeRemainingMillis = MutableStateFlow(0L)
@@ -158,7 +159,7 @@ class TimerManager @Inject constructor(private val settingsDataStore: SettingsDa
                         fadeTriggered = true
                         _timerEvents.tryEmit(TimerEvent.TIMER_UPDATED)
                     }
-                    delay(1000)
+                    delay(TICK_MILLIS)
                 }
             }
     }

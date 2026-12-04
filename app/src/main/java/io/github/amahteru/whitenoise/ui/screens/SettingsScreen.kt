@@ -28,6 +28,7 @@ import io.github.amahteru.whitenoise.ui.theme.WhiteNoiseTheme
 import io.github.amahteru.whitenoise.ui.theme.spacing
 
 private const val MAX_SLEEP_TIMER_MINUTES = 120
+private const val SLEEP_TIMER_STEP_MINUTES = 10
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -93,8 +94,8 @@ fun SettingsScreen(
             onValueChange = { sleepTimerPreview = it.roundToInt() },
             onValueCommitted = { onSleepTimerChanged(it.roundToInt()) },
             valueRange = 0f..MAX_SLEEP_TIMER_MINUTES.toFloat(),
-            labels = listOf("0", "60", "120"),
-            steps = 11
+            labels = listOf(0, MAX_SLEEP_TIMER_MINUTES / 2, MAX_SLEEP_TIMER_MINUTES).map { "$it" },
+            steps = MAX_SLEEP_TIMER_MINUTES / SLEEP_TIMER_STEP_MINUTES - 1
         )
         val hasTimer = isTimerRunning || remainingTimeMillis > 0L
         val stopTime =

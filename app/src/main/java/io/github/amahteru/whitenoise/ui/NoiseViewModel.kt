@@ -6,6 +6,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -111,7 +112,7 @@ constructor(private val dataStore: SettingsDataStore, private val timerManager: 
     }
 
     fun setSleepTimerMinutes(minutes: Int) {
-        timerManager.setDuration(minutes * 60_000L)
+        timerManager.setDuration(minutes.minutes.inWholeMilliseconds)
         viewModelScope.launch { dataStore.saveSleepTimer(minutes) }
     }
 
@@ -128,7 +129,9 @@ constructor(private val dataStore: SettingsDataStore, private val timerManager: 
     }
 
     fun startTimer() {
-        timerManager.startOrResume(uiState.value.settings.sleepTimerMinutes * 60_000L)
+        timerManager.startOrResume(
+            uiState.value.settings.sleepTimerMinutes.minutes.inWholeMilliseconds
+        )
     }
 
     fun pauseTimer() {

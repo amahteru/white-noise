@@ -71,6 +71,8 @@ class NoiseService : MediaSessionService() {
         private const val FADE_IN_MILLIS = 1_000L
         private const val FADE_OUT_MILLIS = 500L
         private const val VOLUME_STEP_MILLIS = 20L
+        private const val DAILY_STOP_MIN_POLL_MILLIS = 1_000L
+        private const val DAILY_STOP_MAX_POLL_MILLIS = 15_000L
         private const val SILENCE_DURATION_US = 365L * 24 * 60 * 60 * 1_000_000
 
         private val CUSTOM_ACTIONS =
@@ -284,7 +286,7 @@ class NoiseService : MediaSessionService() {
                             handledStopAt = stopAt
                             stopAtScheduledTime(untilStop)
                         }
-                        delay((untilStop - TimerManager.FADE_OUT_MILLIS).coerceIn(1_000L, 15_000L))
+                        delay((untilStop - TimerManager.FADE_OUT_MILLIS).coerceIn(DAILY_STOP_MIN_POLL_MILLIS, DAILY_STOP_MAX_POLL_MILLIS))
                     }
                 }
             }
