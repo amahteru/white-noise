@@ -1,6 +1,7 @@
 package io.github.amahteru.whitenoise.audio
 
 import androidx.annotation.OptIn
+import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
@@ -77,7 +78,14 @@ class NoiseAudioProcessor : BaseAudioProcessor() {
         crossfadeProgress = 0f
     }
 
-    override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat) = inputAudioFormat
+    override fun onConfigure(
+        inputAudioFormat: AudioProcessor.AudioFormat
+    ): AudioProcessor.AudioFormat {
+        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) {
+            throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
+        }
+        return inputAudioFormat
+    }
 
     override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
         val rate = inputAudioFormat.sampleRate
