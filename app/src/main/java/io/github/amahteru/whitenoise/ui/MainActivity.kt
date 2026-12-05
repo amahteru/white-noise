@@ -18,9 +18,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
@@ -36,37 +36,12 @@ class MainActivity : ComponentActivity() {
     private val viewModel: NoiseViewModel by viewModels()
     private var controllerFuture: ListenableFuture<MediaController>? = null
 
-    override fun onStart() {
-        super.onStart()
-        val sessionToken = SessionToken(this, ComponentName(this, NoiseService::class.java))
-        val future = MediaController.Builder(this, sessionToken).buildAsync()
-        controllerFuture = future
-        future.addListener(
-            {
-                if (future !== controllerFuture) return@addListener
-                try {
-                    viewModel.setMediaController(future.get())
-                } catch (e: Exception) {
-                    Log.e("MainActivity", "Failed to connect to MediaController", e)
-                }
-            },
-            MoreExecutors.directExecutor(),
-        )
-    }
-
-    override fun onStop() {
-        super.onStop()
-        viewModel.setMediaController(null)
-        controllerFuture?.let { MediaController.releaseFuture(it) }
-        controllerFuture = null
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
         setContent {
-            val uiState by viewModel.uiState.collectAsState()
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val themeMode = uiState.settings.themeMode
 
             if (!uiState.isLoading) {
@@ -115,5 +90,30 @@ class MainActivity : ComponentActivity() {
                 }
             }
         )
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val sessionToken = SessionToken(this, ComponentName(this, NoiseService::class.java))
+        val future = MediaController.Builder(this, sessionToken).buildAsync()
+        controllerFuture = future
+        future.addListener(
+            {
+                if (future !== controllerFuture) return@addListener
+                try {
+                    viewModel.setMediaController(future.get())
+                } catch (e: Exception) {
+                    Log.e("MainActivity", "Failed to connect to MediaController", e)
+                }
+            },
+            MoreExecutors.directExecutor(),
+        )
+    }
+
+    override fun onStop() {
+        super.onStop()
+        viewModel.setMediaController(null)
+        controllerFuture?.let { MediaController.releaseFuture(it) }
+        controllerFuture = null
     }
 }
