@@ -10,16 +10,12 @@ data class DailyStopSchedule(
     val minuteOfDay: Int = 7 * 60,
     val days: Set<DayOfWeek> = DayOfWeek.entries.take(5).toSet(),
 ) {
-    val hour: Int
-        get() = minuteOfDay / 60
-
-    val minute: Int
-        get() = minuteOfDay % 60
+    val time: LocalTime
+        get() = LocalTime.of(minuteOfDay / 60, minuteOfDay % 60)
 
     fun nextStopAt(nowMillis: Long, zone: ZoneId = ZoneId.systemDefault()): Long? {
         if (!enabled || days.isEmpty()) return null
         val now = Instant.ofEpochMilli(nowMillis).atZone(zone)
-        val time = LocalTime.of(hour, minute)
         return (0L..7L)
             .asSequence()
             .map { now.toLocalDate().plusDays(it).atTime(time).atZone(zone) }

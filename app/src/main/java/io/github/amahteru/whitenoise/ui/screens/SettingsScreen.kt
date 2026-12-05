@@ -138,12 +138,11 @@ fun SettingsScreen(
             checked = dailyStop.enabled,
             onCheckedChange = { onDailyStopChanged(dailyStop.copy(enabled = it)) },
         )
-        val dailyStopTime = LocalTime.of(dailyStop.hour, dailyStop.minute)
         TimeSettingRow(
             icon = R.drawable.ic_schedule,
             title = stringResource(R.string.daily_stop_time),
-            summary = dailyStopTime.format(),
-            time = dailyStopTime,
+            summary = dailyStop.time.format(),
+            time = dailyStop.time,
             onTimeSelected = {
                 onDailyStopChanged(dailyStop.copy(minuteOfDay = it.hour * 60 + it.minute))
             },
@@ -303,8 +302,7 @@ private fun dailyStopSummary(schedule: DailyStopSchedule): String {
                     stringArrayResource(R.array.weekdays_short)[nextDate.dayOfWeek.ordinal],
                 )
         }
-    val time = LocalTime.of(schedule.hour, schedule.minute).format()
-    return stringResource(R.string.daily_stop_summary_next, dayText, time)
+    return stringResource(R.string.daily_stop_summary_next, dayText, schedule.time.format())
 }
 
 @Preview(name = "Light", showBackground = true, heightDp = 1400)
