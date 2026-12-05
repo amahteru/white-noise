@@ -24,13 +24,16 @@ class NoiseTileService : TileService() {
     override fun onStartListening() {
         super.onStartListening()
         val sessionToken = SessionToken(this, ComponentName(this, NoiseService::class.java))
-        controllerFuture = MediaController.Builder(this, sessionToken).buildAsync()
-        controllerFuture?.addListener(
+        val future = MediaController.Builder(this, sessionToken).buildAsync()
+        controllerFuture = future
+        future.addListener(
             {
+                if (future !== controllerFuture || future.isCancelled) return@addListener
                 try {
-                    mediaController = controllerFuture?.get()
-                    mediaController?.addListener(playerListener)
-                    updateTileState(mediaController?.isPlaying == true)
+                    val controller = future.get()
+                    mediaController = controller
+                    controller.addListener(playerListener)
+                    updateTileState(controller.isPlaying)
                 } catch (e: Exception) {
                     Log.e("NoiseTileService", "Failed to connect to MediaController", e)
                 }
@@ -52,22 +55,20 @@ class NoiseTileService : TileService() {
         val controller = mediaController
         if (controller != null) {
             togglePlay(controller)
-        } else {
-            controllerFuture?.addListener(
-                {
-                    val futureController =
-                        try {
-                            controllerFuture?.get()
-                        } catch (e: Exception) {
-                            null
-                        }
-                    if (futureController != null) {
-                        togglePlay(futureController)
-                    }
-                },
-                MoreExecutors.directExecutor(),
-            )
+            return
         }
+        val future = controllerFuture ?: return
+        future.addListener(
+            {
+                if (future !== controllerFuture || future.isCancelled) return@addListener
+                try {
+                    togglePlay(future.get())
+                } catch (e: Exception) {
+                    Log.e("NoiseTileService", "Failed to connect to MediaController", e)
+                }
+            },
+            MoreExecutors.directExecutor(),
+        )
     }
 
     private fun togglePlay(controller: MediaController) {
