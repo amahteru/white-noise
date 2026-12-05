@@ -1,6 +1,5 @@
 package io.github.amahteru.whitenoise.domain
 
-import android.os.SystemClock
 import io.github.amahteru.whitenoise.data.SettingsDataStore
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -46,7 +45,7 @@ class TimerManager @Inject constructor(private val settingsDataStore: SettingsDa
 
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
     private var tickerJob: Job? = null
-    private var endElapsedMillis = 0L
+    private var endTimeMillis = 0L
 
     init {
         scope.launch { restore() }
@@ -54,7 +53,7 @@ class TimerManager @Inject constructor(private val settingsDataStore: SettingsDa
 
     fun currentRemainingMillis(): Long {
         if (!_isTimerRunning.value) return _activeRemainingMillis.value
-        return (endElapsedMillis - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+        return (endTimeMillis - System.currentTimeMillis()).coerceAtLeast(0L)
     }
 
     fun startTimer(durationMs: Long) = start(durationMs, keepTotal = false)
@@ -99,12 +98,9 @@ class TimerManager @Inject constructor(private val settingsDataStore: SettingsDa
         if (durationMs <= 0L) return
         val newTotal = if (keepTotal && _totalTimerMillis.value > 0L) null else durationMs
         newTotal?.let { _totalTimerMillis.value = it }
-        startTicker(durationMs)
-        persist(
-            endTime = System.currentTimeMillis() + durationMs,
-            remaining = 0L,
-            totalMillis = newTotal,
-        )
+        val endTime = System.currentTimeMillis() + durationMs
+        startTicker(endTime)
+        persist(endTime = endTime, remaining = 0L, totalMillis = newTotal)
         _timerEvents.tryEmit(TimerEvent.TIMER_UPDATED)
     }
 
@@ -130,11 +126,10 @@ class TimerManager @Inject constructor(private val settingsDataStore: SettingsDa
 
         if (_isTimerRunning.value || _totalTimerMillis.value > 0L) return
 
-        val savedRemaining = saved.endTime - System.currentTimeMillis()
         when {
-            saved.endTime > 0L && savedRemaining > 0L -> {
+            saved.endTime > System.currentTimeMillis() -> {
                 _totalTimerMillis.value = saved.total
-                startTicker(savedRemaining)
+                startTicker(saved.endTime)
             }
             saved.endTime > 0L -> clearTimer()
             saved.remaining > 0L -> {
@@ -144,16 +139,15 @@ class TimerManager @Inject constructor(private val settingsDataStore: SettingsDa
         }
     }
 
-    private fun startTicker(durationMs: Long) {
+    private fun startTicker(endTime: Long) {
         tickerJob?.cancel()
-        val endElapsed = SystemClock.elapsedRealtime() + durationMs
-        endElapsedMillis = endElapsed
+        endTimeMillis = endTime
         _isTimerRunning.value = true
 
         tickerJob = scope.launch {
             var fadeTriggered = false
             while (true) {
-                val remaining = endElapsed - SystemClock.elapsedRealtime()
+                val remaining = endTime - System.currentTimeMillis()
                 if (remaining <= 0L) {
                     clearTimer()
                     _timerEvents.tryEmit(TimerEvent.TIMER_FINISHED)
