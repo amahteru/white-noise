@@ -394,13 +394,12 @@ class NoiseService : MediaSessionService() {
     ) {
         val from = player.volume
         val start = SystemClock.uptimeMillis()
-        while (true) {
+        do {
             val ramp =
                 ((SystemClock.uptimeMillis() - start).toFloat() / durationMs).coerceIn(0f, 1f)
             player.volume = from + (target() - from) * ramp
-            if (ramp >= 1f && !holdWhile()) return
             delay(VOLUME_STEP_MILLIS)
-        }
+        } while (ramp < 1f || holdWhile())
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession =
