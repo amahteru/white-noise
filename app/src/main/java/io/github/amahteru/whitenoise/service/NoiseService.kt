@@ -189,6 +189,13 @@ class NoiseService : MediaSessionService() {
                     session: MediaSession,
                     controller: MediaSession.ControllerInfo,
                 ): MediaSession.ConnectionResult {
+                    if (controller.packageName != packageName && !controller.isTrusted) {
+                        return MediaSession.ConnectionResult.AcceptedResultBuilder(
+                                session,
+                                controller,
+                            )
+                            .build()
+                    }
                     val availableCommands =
                         MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
                             .buildUpon()
