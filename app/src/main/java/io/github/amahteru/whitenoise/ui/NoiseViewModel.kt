@@ -18,7 +18,6 @@ import java.time.LocalTime
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
-import kotlin.math.ceil
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -124,10 +123,7 @@ constructor(private val dataStore: SettingsDataStore, private val timerManager: 
         val now = ZonedDateTime.now()
         val today = now.with(time)
         val target = if (today.isAfter(now)) today else today.plusDays(1)
-        val millis = ChronoUnit.MILLIS.between(now, target)
-        timerManager.setDuration(millis)
-        val minutes = ceil(millis.toDouble() / 1.minutes.inWholeMilliseconds).toInt()
-        viewModelScope.launch { dataStore.saveSleepTimer(minutes) }
+        timerManager.startTimer(ChronoUnit.MILLIS.between(now, target))
     }
 
     fun setThemeMode(mode: ThemeMode) {
