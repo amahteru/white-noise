@@ -29,8 +29,8 @@ internal object Passthrough : MonoFilter {
     override fun reset() {}
 }
 
-internal class OnePoleLowpass(private val pole: Double, private val gain: Double = 1.0 - pole) :
-    MonoFilter {
+internal class OnePoleLowpass(private val pole: Double) : MonoFilter {
+    private val gain = 1.0 - pole
     private var state = 0.0
 
     override fun process(x: Double): Double {
@@ -43,9 +43,9 @@ internal class OnePoleLowpass(private val pole: Double, private val gain: Double
     }
 }
 
-internal fun brownLowpass() = OnePoleLowpass(0.98039, 0.01961)
+internal fun brownLowpass() = OnePoleLowpass(0.98039)
 
-internal fun deepBrownLowpass() = OnePoleLowpass(0.9901, 0.0099)
+internal fun deepBrownLowpass() = OnePoleLowpass(0.9901)
 
 internal class Differentiator : MonoFilter {
     private var last = 0.0
@@ -195,7 +195,7 @@ internal class StateVariableFilter(private val damping: Double) {
 internal class VelvetFilter(sampleRate: Double) : MonoFilter {
     private val baseGrid = (0.00034 * sampleRate).toInt().coerceAtLeast(1)
     private val gridVariance = 0.00034 * sampleRate
-    private val smoother = OnePoleLowpass(0.95238, 0.04762)
+    private val smoother = OnePoleLowpass(0.95238)
     private var counter = 0
     private var grid = 22
 
