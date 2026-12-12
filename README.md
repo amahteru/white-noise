@@ -1,4 +1,4 @@
-# White Noise (白噪音)
+# White Noise
 
 用于播放背景白噪音的 Android 应用程序。
 
