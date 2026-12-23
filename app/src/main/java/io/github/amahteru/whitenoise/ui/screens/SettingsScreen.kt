@@ -62,10 +62,8 @@ fun SettingsScreen(
         modifier =
             Modifier.fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(
-                    top = innerPadding.calculateTopPadding() + AppSpacing.lg,
-                    bottom = innerPadding.calculateBottomPadding() + AppSpacing.xxl,
-                )
+                .padding(innerPadding)
+                .padding(top = AppSpacing.lg, bottom = AppSpacing.xxl)
     ) {
         SectionHeader(stringResource(R.string.settings_section_audio))
         SliderSettingRow(

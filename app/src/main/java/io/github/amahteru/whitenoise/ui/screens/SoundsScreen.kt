@@ -28,13 +28,7 @@ fun SoundsScreen(
 ) {
     LazyColumn(
         state = listState,
-        contentPadding =
-            PaddingValues(
-                start = AppSpacing.lg,
-                end = AppSpacing.lg,
-                top = innerPadding.calculateTopPadding() + AppSpacing.lg,
-                bottom = innerPadding.calculateBottomPadding() + AppSpacing.lg,
-            ),
+        contentPadding = innerPadding + PaddingValues(AppSpacing.lg),
         verticalArrangement = Arrangement.spacedBy(AppSpacing.lg),
         modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
