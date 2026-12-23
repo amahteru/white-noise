@@ -113,7 +113,7 @@ fun SettingsScreen(
         TimeSettingRow(
             icon = R.drawable.ic_schedule,
             title = stringResource(R.string.sleep_timer_stop_at),
-            summary = stringResource(R.string.sleep_timer_stop_at_summary, stopTime.format()),
+            summary = stopTime.format(),
             time = stopTime,
             onTimeSelected = onStopTimeSelected,
         )
