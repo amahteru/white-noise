@@ -68,7 +68,10 @@ private fun ClockTimePickerDialog(
             )
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(LocalTime.of(state.hour, state.minute)) }) {
+            TextButton(
+                onClick = { onConfirm(LocalTime.of(state.hour, state.minute)) },
+                enabled = state.isInputValid,
+            ) {
                 Text(stringResource(R.string.action_confirm))
             }
         },
