@@ -12,7 +12,6 @@ import com.google.common.util.concurrent.MoreExecutors
 
 class NoiseTileService : TileService() {
     private var controllerFuture: ListenableFuture<MediaController>? = null
-    private var mediaController: MediaController? = null
 
     private val playerListener =
         object : Player.Listener {
@@ -31,7 +30,6 @@ class NoiseTileService : TileService() {
                 if (future !== controllerFuture || future.isCancelled) return@addListener
                 try {
                     val controller = future.get()
-                    mediaController = controller
                     controller.addListener(playerListener)
                     updateTileState(controller.isPlaying)
                 } catch (e: Exception) {
@@ -43,20 +41,13 @@ class NoiseTileService : TileService() {
     }
 
     override fun onStopListening() {
-        mediaController?.removeListener(playerListener)
         controllerFuture?.let { MediaController.releaseFuture(it) }
-        mediaController = null
         controllerFuture = null
         super.onStopListening()
     }
 
     override fun onClick() {
         super.onClick()
-        val controller = mediaController
-        if (controller != null) {
-            togglePlay(controller)
-            return
-        }
         val future = controllerFuture ?: return
         future.addListener(
             {
