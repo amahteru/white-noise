@@ -84,8 +84,16 @@ class NoiseService : MediaSessionService() {
                 AudioDeviceInfo.TYPE_WIRED_HEADSET,
                 AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
                 AudioDeviceInfo.TYPE_USB_HEADSET,
+                AudioDeviceInfo.TYPE_USB_DEVICE,
                 AudioDeviceInfo.TYPE_HEARING_AID,
                 AudioDeviceInfo.TYPE_BLE_HEADSET,
+            )
+
+        private val CALL_MODES =
+            setOf(
+                AudioManager.MODE_IN_CALL,
+                AudioManager.MODE_RINGTONE,
+                AudioManager.MODE_IN_COMMUNICATION,
             )
     }
 
@@ -100,13 +108,9 @@ class NoiseService : MediaSessionService() {
     private val playerReady = CompletableDeferred<Unit>()
     private val audioManager by lazy { getSystemService(AudioManager::class.java) }
     private val modeListener = AudioManager.OnModeChangedListener { mode ->
-        handleCallState(
-            mode == AudioManager.MODE_IN_CALL ||
-                mode == AudioManager.MODE_RINGTONE ||
-                mode == AudioManager.MODE_IN_COMMUNICATION
-        )
+        handleCallState(mode in CALL_MODES)
     }
-    private var isPausedByCall = false
+    private var isMutedByCall = false
     private var isPausedByDeviceDisconnect = false
     private var deviceDisconnectedAt = 0L
     private var isPausing = false
@@ -125,7 +129,7 @@ class NoiseService : MediaSessionService() {
                     delay(DEVICE_SETTLE_MILLIS)
                     val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
                     if (outputs.any { it.isExternal() }) {
-                        resumePlaybackWithFade()
+                        resumePlaybackWithFade(mutedByCall = audioManager.mode in CALL_MODES)
                     } else {
                         isPausedByDeviceDisconnect = true
                     }
@@ -165,11 +169,15 @@ class NoiseService : MediaSessionService() {
 
         player.addListener(
             object : Player.Listener {
+                private var wasPlayWhenReady = false
+
                 override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                     if (
-                        !playWhenReady &&
+                        wasPlayWhenReady &&
+                            !isPausing &&
                             reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY
                     ) {
+                        isMutedByCall = false
                         isPausedByDeviceDisconnect = true
                         deviceDisconnectedAt = SystemClock.elapsedRealtime()
 
@@ -179,6 +187,7 @@ class NoiseService : MediaSessionService() {
                     ) {
                         isPausedByDeviceDisconnect = false
                     }
+                    wasPlayWhenReady = playWhenReady
                 }
             }
         )
@@ -216,7 +225,7 @@ class NoiseService : MediaSessionService() {
                 ): ListenableFuture<SessionResult> {
                     when (customCommand.customAction) {
                         PLAY_WITH_FADE -> resumePlaybackWithFade()
-                        PAUSE_WITH_FADE -> fadeOutAndPause(pausedByCall = false)
+                        PAUSE_WITH_FADE -> fadeOutAndPause()
                         SET_LIVE_VOLUME -> noiseProcessor.volume = args.getFloat(EXTRA_VALUE)
                         SET_LIVE_BALANCE -> noiseProcessor.balance = args.getFloat(EXTRA_VALUE)
                     }
@@ -228,7 +237,12 @@ class NoiseService : MediaSessionService() {
             object : ForwardingPlayer(player) {
                 override fun play() = resumePlaybackWithFade()
 
-                override fun pause() = fadeOutAndPause(pausedByCall = false)
+                override fun pause() = fadeOutAndPause()
+
+                override fun stop() {
+                    fadeOutAndPause()
+                    super.stop()
+                }
 
                 override fun setPlayWhenReady(playWhenReady: Boolean) =
                     if (playWhenReady) play() else pause()
@@ -269,12 +283,9 @@ class NoiseService : MediaSessionService() {
                 timerManager.timerEvents.collect { event ->
                     when (event) {
                         TimerEvent.TIMER_UPDATED -> {
-                            if (player.isPlaying && !isPausing) {
-                                fadeJob?.cancel()
-                                fadeJob = serviceScope.launch { followTimerVolume() }
-                            }
+                            if (player.isPlaying && !isPausing) fadeToTargetVolume()
                         }
-                        TimerEvent.TIMER_FINISHED -> fadeOutAndPause(pausedByCall = false)
+                        TimerEvent.TIMER_FINISHED -> fadeOutAndPause()
                     }
                 }
             }
@@ -295,8 +306,8 @@ class NoiseService : MediaSessionService() {
                             if (
                                 untilStop <= TimerManager.FADE_WINDOW_MILLIS &&
                                     stopAt != handledStopAt &&
-                                    player.isPlaying &&
-                                    !isPausing &&
+                                    (player.isPlaying && !isPausing ||
+                                        isPausedByDeviceDisconnect) &&
                                     !timerEndsFirst
                             ) {
                                 handledStopAt = stopAt
@@ -327,15 +338,17 @@ class NoiseService : MediaSessionService() {
 
     private fun handleCallState(isCallActive: Boolean) {
         when {
-            isCallActive && player.isPlaying -> fadeOutAndPause(pausedByCall = true)
-            !isCallActive && isPausedByCall -> resumePlaybackWithFade()
+            isCallActive && player.playWhenReady && !isPausing -> isMutedByCall = true
+            !isCallActive && isMutedByCall -> isMutedByCall = false
+            else -> return
         }
+        fadeToTargetVolume()
     }
 
-    private fun fadeOutAndPause(pausedByCall: Boolean) {
+    private fun fadeOutAndPause() {
         fadeJob?.cancel()
-        isPausedByCall = pausedByCall
-        if (!pausedByCall) isPausedByDeviceDisconnect = false
+        isMutedByCall = false
+        isPausedByDeviceDisconnect = false
         isPausing = true
         fadeJob = serviceScope.launch {
             rampVolume(FADE_OUT_MILLIS, target = { 0f })
@@ -344,12 +357,12 @@ class NoiseService : MediaSessionService() {
         }
     }
 
-    private fun resumePlaybackWithFade() {
+    private fun resumePlaybackWithFade(mutedByCall: Boolean = false) {
         fadeJob?.cancel()
         isPausing = false
+        isMutedByCall = mutedByCall
         if (player.playWhenReady && player.playbackState == Player.STATE_READY) {
-            isPausedByCall = false
-            fadeJob = serviceScope.launch { followTimerVolume() }
+            fadeToTargetVolume()
             return
         }
         fadeJob = serviceScope.launch {
@@ -364,12 +377,12 @@ class NoiseService : MediaSessionService() {
                 player.prepare()
             }
             player.play()
-            isPausedByCall = false
-            followTimerVolume()
+            followTargetVolume()
         }
     }
 
-    private fun timerVolume(): Float {
+    private fun targetVolume(): Float {
+        if (isMutedByCall) return 0f
         if (!timerManager.isTimerRunning.value) return 1f
         return (timerManager.currentRemainingMillis().toFloat() / fadeWindowMillis()).coerceIn(
             0f,
@@ -386,8 +399,17 @@ class NoiseService : MediaSessionService() {
             .takeIf { it > 0L }
             ?.coerceAtMost(TimerManager.FADE_WINDOW_MILLIS) ?: TimerManager.FADE_WINDOW_MILLIS
 
-    private suspend fun followTimerVolume() =
-        rampVolume(FADE_IN_MILLIS, target = ::timerVolume, holdWhile = ::isInTimerFade)
+    private fun fadeToTargetVolume() {
+        fadeJob?.cancel()
+        fadeJob = serviceScope.launch { followTargetVolume() }
+    }
+
+    private suspend fun followTargetVolume() =
+        rampVolume(
+            if (isMutedByCall) FADE_OUT_MILLIS else FADE_IN_MILLIS,
+            target = ::targetVolume,
+            holdWhile = ::isInTimerFade,
+        )
 
     private suspend fun rampVolume(
         durationMs: Long,
