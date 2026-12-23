@@ -17,7 +17,6 @@
     <string name="action_cancel">取消</string>
     <string name="action_confirm">确定</string>
     <string name="action_set_time">设定时间</string>
-    <string name="noise_selected">已选择</string>
 
     <!-- 声音 -->
     <string name="noise_black">黑噪音</string>

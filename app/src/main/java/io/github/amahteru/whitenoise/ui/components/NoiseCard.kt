@@ -29,7 +29,7 @@ fun NoiseCard(style: NoiseStyle, isSelected: Boolean, onClick: () -> Unit) {
             if (isSelected) {
                 Icon(
                     painter = painterResource(R.drawable.ic_check),
-                    contentDescription = stringResource(R.string.noise_selected),
+                    contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                 )
             }

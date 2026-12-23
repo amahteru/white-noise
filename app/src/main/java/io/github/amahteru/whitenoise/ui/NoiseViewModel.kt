@@ -81,10 +81,6 @@ constructor(private val dataStore: SettingsDataStore, private val timerManager: 
         _isPlaying.value = controller?.isPlaying == true
     }
 
-    override fun onCleared() {
-        setMediaController(null)
-    }
-
     fun togglePlayPause() {
         val controller = mediaController ?: return
 
