@@ -198,23 +198,19 @@ class NoiseService : MediaSessionService() {
                     session: MediaSession,
                     controller: MediaSession.ControllerInfo,
                 ): MediaSession.ConnectionResult {
-                    if (controller.packageName != packageName && !controller.isTrusted) {
-                        return MediaSession.ConnectionResult.AcceptedResultBuilder(
-                                session,
-                                controller,
-                            )
-                            .build()
+                    val result =
+                        MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
+                    if (controller.packageName == packageName || controller.isTrusted) {
+                        result.setAvailableSessionCommands(
+                            MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
+                                .buildUpon()
+                                .apply {
+                                    CUSTOM_ACTIONS.forEach { add(SessionCommand(it, Bundle.EMPTY)) }
+                                }
+                                .build()
+                        )
                     }
-                    val availableCommands =
-                        MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
-                            .buildUpon()
-                            .apply {
-                                CUSTOM_ACTIONS.forEach { add(SessionCommand(it, Bundle.EMPTY)) }
-                            }
-                            .build()
-                    return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
-                        .setAvailableSessionCommands(availableCommands)
-                        .build()
+                    return result.build()
                 }
 
                 override fun onCustomCommand(
@@ -359,13 +355,7 @@ class NoiseService : MediaSessionService() {
             playerReady.await()
             player.volume = 0f
             flushPlayerBuffer()
-            if (
-                player.playbackState == Player.STATE_IDLE ||
-                    player.playbackState == Player.STATE_ENDED ||
-                    player.playerError != null
-            ) {
-                player.prepare()
-            }
+            player.prepare()
             player.play()
             followTargetVolume()
         }
