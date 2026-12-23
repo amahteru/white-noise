@@ -12,16 +12,6 @@ internal class RainGenerator(sampleRate: Double) : NoiseGenerator() {
     private val sizzleR = StateVariableFilter(1.2)
     private val gust = Phasor(0.02, sampleRate)
 
-    override fun reset() {
-        pinkL.reset()
-        pinkR.reset()
-        rumbleL.reset()
-        rumbleR.reset()
-        sizzleL.reset()
-        sizzleR.reset()
-        gust.reset()
-    }
-
     override fun process(whiteL: Float, whiteR: Float) {
         val inL = pinkL.process(whiteL.toDouble()) * 0.11
         val inR = pinkR.process(whiteR.toDouble()) * 0.11

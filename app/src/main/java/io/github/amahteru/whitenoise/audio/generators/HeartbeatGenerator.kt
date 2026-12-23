@@ -7,11 +7,6 @@ internal class HeartbeatGenerator(private val sampleRate: Double) : NoiseGenerat
     private val beat = Phasor(1.0, sampleRate)
     private val tone = Phasor()
 
-    override fun reset() {
-        beat.reset()
-        tone.reset()
-    }
-
     private fun pulse(x: Double) = 4.0 * x * (1.0 - x)
 
     override fun process(whiteL: Float, whiteR: Float) {

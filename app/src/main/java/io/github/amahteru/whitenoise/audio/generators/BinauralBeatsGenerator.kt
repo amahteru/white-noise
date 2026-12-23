@@ -4,11 +4,6 @@ internal class BinauralBeatsGenerator(sampleRate: Double) : NoiseGenerator() {
     private val left = SineOscillator(CARRIER_HZ - BEAT_HZ / 2.0, sampleRate)
     private val right = SineOscillator(CARRIER_HZ + BEAT_HZ / 2.0, sampleRate)
 
-    override fun reset() {
-        left.reset()
-        right.reset()
-    }
-
     override fun process(whiteL: Float, whiteR: Float) {
         outL = (left.next() * GAIN).toFloat()
         outR = (right.next() * GAIN).toFloat()

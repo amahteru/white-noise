@@ -23,13 +23,11 @@ class NoiseAudioProcessor : BaseAudioProcessor() {
     @Volatile var balance: Float = 0f
     @Volatile var noiseType: NoiseType = NoiseType.WHITE
     @Volatile var isSpatialAudioEnabled: Boolean = false
-    @Volatile var forceImmediateSwitch: Boolean = false
 
     private class FadingVoice(val generator: NoiseGenerator, var baseGain: Float)
 
-    private var sampleRate = DEFAULT_SAMPLE_RATE
     private var currentNoiseType = noiseType
-    private var currentGenerator = createGenerator(noiseType)
+    private lateinit var currentGenerator: NoiseGenerator
     private val fadingVoices = ArrayList<FadingVoice>()
     private val random = FastRandom()
 
@@ -44,30 +42,8 @@ class NoiseAudioProcessor : BaseAudioProcessor() {
     private var gainR = 0f
     private var spatialMix = 0f
 
-    init {
-        updateRateDependentSteps()
-    }
-
-    fun initialize(type: NoiseType) {
-        noiseType = type
-        switchImmediately(type)
-    }
-
     private fun createGenerator(type: NoiseType) =
-        NoiseGeneratorFactory.create(type, sampleRate.toDouble())
-
-    private fun updateRateDependentSteps() {
-        crossfadeStep = 1f / (sampleRate * CROSSFADE_SECONDS)
-        lfoStep = 2.0 * PI * SPATIAL_LFO_HZ / sampleRate
-        smoothing = (1.0 - exp(-1.0 / (GAIN_SMOOTHING_SECONDS * sampleRate))).toFloat()
-    }
-
-    private fun switchImmediately(type: NoiseType) {
-        currentNoiseType = type
-        fadingVoices.clear()
-        crossfadeProgress = 1f
-        currentGenerator = createGenerator(type)
-    }
+        NoiseGeneratorFactory.create(type, inputAudioFormat.sampleRate.toDouble())
 
     private fun startCrossfade(type: NoiseType) {
         val remaining = 1f - crossfadeProgress
@@ -88,15 +64,15 @@ class NoiseAudioProcessor : BaseAudioProcessor() {
     }
 
     override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
-        val rate = inputAudioFormat.sampleRate
-        if (rate > 0 && rate != sampleRate) {
-            sampleRate = rate
-            updateRateDependentSteps()
-            switchImmediately(currentNoiseType)
-        } else {
-            currentGenerator.reset()
-            for (voice in fadingVoices) voice.generator.reset()
-        }
+        if (inputAudioFormat == AudioProcessor.AudioFormat.NOT_SET) return
+        val sampleRate = inputAudioFormat.sampleRate
+        crossfadeStep = 1f / (sampleRate * CROSSFADE_SECONDS)
+        lfoStep = 2.0 * PI * SPATIAL_LFO_HZ / sampleRate
+        smoothing = (1.0 - exp(-1.0 / (GAIN_SMOOTHING_SECONDS * sampleRate))).toFloat()
+        currentNoiseType = noiseType
+        currentGenerator = createGenerator(currentNoiseType)
+        fadingVoices.clear()
+        crossfadeProgress = 1f
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
@@ -116,10 +92,7 @@ class NoiseAudioProcessor : BaseAudioProcessor() {
 
         inputBuffer.position(inputBuffer.position() + remaining)
 
-        if (currentNoiseType != noiseType) {
-            if (forceImmediateSwitch) switchImmediately(noiseType) else startCrossfade(noiseType)
-        }
-        forceImmediateSwitch = false
+        if (currentNoiseType != noiseType) startCrossfade(noiseType)
 
         var i = 0
         while (i < numShorts) {
@@ -193,7 +166,6 @@ class NoiseAudioProcessor : BaseAudioProcessor() {
     }
 
     private companion object {
-        const val DEFAULT_SAMPLE_RATE = 44100
         const val CROSSFADE_SECONDS = 1.5f
         const val SPATIAL_LFO_HZ = 0.05
         const val GAIN_SMOOTHING_SECONDS = 0.02

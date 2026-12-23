@@ -9,12 +9,6 @@ internal class WindGenerator(sampleRate: Double) : NoiseGenerator() {
     private val left = StateVariableFilter(1.414)
     private val right = StateVariableFilter(1.414)
 
-    override fun reset() {
-        gust.reset()
-        left.reset()
-        right.reset()
-    }
-
     override fun process(whiteL: Float, whiteR: Float) {
         val amplified = gust.process(whiteL.toDouble()) * 80.0
         val gust01 = amplified / (1.0 + abs(amplified)) * 0.5 + 0.5

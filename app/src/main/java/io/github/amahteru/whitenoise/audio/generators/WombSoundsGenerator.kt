@@ -5,12 +5,6 @@ internal class WombSoundsGenerator(sampleRate: Double) : NoiseGenerator() {
     private val fluid = deepBrownNoise()
     private val breath = Phasor(0.3, sampleRate)
 
-    override fun reset() {
-        heartbeat.reset()
-        fluid.reset()
-        breath.reset()
-    }
-
     override fun process(whiteL: Float, whiteR: Float) {
         heartbeat.process(whiteL, whiteR)
         fluid.process(whiteL, whiteR)

@@ -23,18 +23,6 @@ internal class CampfireGenerator(sampleRate: Double) : NoiseGenerator() {
     private var crackleEnvL = 0.0
     private var crackleEnvR = 0.0
 
-    override fun reset() {
-        brownL.reset()
-        brownR.reset()
-        rumbleL.reset()
-        rumbleR.reset()
-        crackleL.reset()
-        crackleR.reset()
-        flicker.reset()
-        crackleEnvL = 0.0
-        crackleEnvR = 0.0
-    }
-
     private fun nextCrackle(envelope: Double): Double {
         val roll = random.nextUnit()
         val triggered =

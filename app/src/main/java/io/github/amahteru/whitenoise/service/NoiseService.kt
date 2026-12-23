@@ -256,7 +256,7 @@ class NoiseService : MediaSessionService() {
             val initial = settings.first()
 
             noiseProcessor.volume = initial.volume
-            noiseProcessor.initialize(initial.noiseType)
+            noiseProcessor.noiseType = initial.noiseType
             noiseProcessor.balance = initial.balance
             noiseProcessor.isSpatialAudioEnabled = initial.isSpatialAudioEnabled
 
@@ -264,16 +264,10 @@ class NoiseService : MediaSessionService() {
             playerReady.complete(Unit)
 
             fun <T> applySetting(select: (Settings) -> T, apply: (T) -> Unit) = launch {
-                settings.map(select).distinctUntilChanged().collect {
-                    apply(it)
-                    flushPlayerBufferIfNotPlaying()
-                }
+                settings.map(select).distinctUntilChanged().collect { apply(it) }
             }
             applySetting(Settings::volume) { noiseProcessor.volume = it }
-            applySetting(Settings::noiseType) {
-                noiseProcessor.forceImmediateSwitch = !player.isPlaying
-                noiseProcessor.noiseType = it
-            }
+            applySetting(Settings::noiseType) { noiseProcessor.noiseType = it }
             applySetting(Settings::balance) { noiseProcessor.balance = it }
             applySetting(Settings::isSpatialAudioEnabled) {
                 noiseProcessor.isSpatialAudioEnabled = it
@@ -330,10 +324,6 @@ class NoiseService : MediaSessionService() {
 
     private fun flushPlayerBuffer() {
         player.seekTo(if (player.currentPosition == 0L) 1L else 0L)
-    }
-
-    private fun flushPlayerBufferIfNotPlaying() {
-        if (!player.isPlaying) flushPlayerBuffer()
     }
 
     private fun handleCallState(isCallActive: Boolean) {

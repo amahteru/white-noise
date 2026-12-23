@@ -9,24 +9,15 @@ import kotlin.math.sqrt
 internal interface MonoFilter {
     fun process(x: Double): Double
 
-    fun reset()
-
     infix fun then(next: MonoFilter): MonoFilter = Chain(this, next)
 }
 
 private class Chain(private val first: MonoFilter, private val second: MonoFilter) : MonoFilter {
     override fun process(x: Double) = second.process(first.process(x))
-
-    override fun reset() {
-        first.reset()
-        second.reset()
-    }
 }
 
 internal object Passthrough : MonoFilter {
     override fun process(x: Double) = x
-
-    override fun reset() {}
 }
 
 internal class OnePoleLowpass(private val pole: Double) : MonoFilter {
@@ -36,10 +27,6 @@ internal class OnePoleLowpass(private val pole: Double) : MonoFilter {
     override fun process(x: Double): Double {
         state = state * pole + x * gain
         return state
-    }
-
-    override fun reset() {
-        state = 0.0
     }
 }
 
@@ -54,10 +41,6 @@ internal class Differentiator : MonoFilter {
         val y = x - last
         last = x
         return y
-    }
-
-    override fun reset() {
-        last = 0.0
     }
 }
 
@@ -81,16 +64,6 @@ internal class PinkFilter : MonoFilter {
         b6 = x * 0.115926
         return pink
     }
-
-    override fun reset() {
-        b0 = 0.0
-        b1 = 0.0
-        b2 = 0.0
-        b3 = 0.0
-        b4 = 0.0
-        b5 = 0.0
-        b6 = 0.0
-    }
 }
 
 internal class Biquad
@@ -113,13 +86,6 @@ private constructor(
         y2 = y1
         y1 = y
         return y
-    }
-
-    override fun reset() {
-        x1 = 0.0
-        x2 = 0.0
-        y1 = 0.0
-        y2 = 0.0
     }
 
     companion object {
@@ -184,12 +150,6 @@ internal class StateVariableFilter(private val damping: Double) {
         bandpass += coefficient * highpass
         lowpass += coefficient * bandpass
     }
-
-    fun reset() {
-        lowpass = 0.0
-        highpass = 0.0
-        bandpass = 0.0
-    }
 }
 
 internal class VelvetFilter(sampleRate: Double) : MonoFilter {
@@ -210,10 +170,5 @@ internal class VelvetFilter(sampleRate: Double) : MonoFilter {
                 0.0
             }
         return smoother.process(pulse)
-    }
-
-    override fun reset() {
-        counter = 0
-        smoother.reset()
     }
 }

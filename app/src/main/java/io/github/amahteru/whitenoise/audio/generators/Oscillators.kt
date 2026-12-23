@@ -14,18 +14,12 @@ internal class Phasor(hz: Double = 0.0, sampleRate: Double = 1.0) {
         if (phase >= 1.0) phase -= 1.0
         return phase
     }
-
-    fun reset() {
-        phase = 0.0
-    }
 }
 
 internal class SineOscillator(hz: Double, sampleRate: Double) {
     private val phasor = Phasor(hz, sampleRate)
 
     fun next(): Double = sin(2.0 * PI * phasor.next())
-
-    fun reset() = phasor.reset()
 }
 
 internal fun smoothWave(phase: Double): Double {

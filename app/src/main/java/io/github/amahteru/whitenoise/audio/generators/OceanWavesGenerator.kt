@@ -20,12 +20,6 @@ internal class OceanWavesGenerator(private val sampleRate: Double) : NoiseGenera
         amplitude = 0.7 + random.nextUnit() * 0.3
     }
 
-    override fun reset() {
-        pink.reset()
-        wave.reset()
-        nextWave()
-    }
-
     private fun envelope(phase: Double): Double {
         val x = if (phase < attack) phase / attack else 1.0 - (phase - attack) / (1.0 - attack)
         return x * x * (3.0 - 2.0 * x)
