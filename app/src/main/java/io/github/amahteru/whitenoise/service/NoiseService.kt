@@ -289,13 +289,18 @@ class NoiseService : MediaSessionService() {
                             val now = System.currentTimeMillis()
                             val stopAt = schedule.nextStopAt(now) ?: break
                             val untilStop = stopAt - now
+                            val timerEndsFirst =
+                                timerManager.isTimerRunning.value &&
+                                    timerManager.currentRemainingMillis() <= untilStop
                             if (
                                 untilStop <= TimerManager.FADE_WINDOW_MILLIS &&
                                     stopAt != handledStopAt &&
-                                    player.isPlaying
+                                    player.isPlaying &&
+                                    !isPausing &&
+                                    !timerEndsFirst
                             ) {
                                 handledStopAt = stopAt
-                                stopAtScheduledTime(untilStop)
+                                timerManager.startTimer(untilStop)
                             }
                             delay(
                                 (untilStop - TimerManager.FADE_WINDOW_MILLIS).coerceIn(
@@ -361,15 +366,6 @@ class NoiseService : MediaSessionService() {
             player.play()
             isPausedByCall = false
             followTimerVolume()
-        }
-    }
-
-    private fun stopAtScheduledTime(untilStop: Long) {
-        val timerEndsFirst =
-            timerManager.isTimerRunning.value &&
-                timerManager.activeRemainingMillis.value <= untilStop
-        if (!timerEndsFirst) {
-            timerManager.startTimer(untilStop)
         }
     }
 
