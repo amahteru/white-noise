@@ -247,7 +247,6 @@ class NoiseService : MediaSessionService() {
             noiseProcessor.isSpatialAudioEnabled = initial.isSpatialAudioEnabled
 
             player.setMediaSource(SilenceMediaSource(SILENCE_DURATION_US))
-            player.prepare()
             playerReady.complete(Unit)
 
             fun <T> applySetting(select: (Settings) -> T, apply: (T) -> Unit) = launch {
