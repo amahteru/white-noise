@@ -104,33 +104,24 @@ private constructor(
             return normalized(alpha, 0.0, -alpha, 1.0 + alpha, -2.0 * cos(w0), 1.0 - alpha)
         }
 
-        fun lowShelf(hz: Double, gainDb: Double, sampleRate: Double): Biquad {
+        fun lowShelf(hz: Double, gainDb: Double, sampleRate: Double) =
+            shelf(hz, gainDb, sampleRate, sign = 1.0)
+
+        fun highShelf(hz: Double, gainDb: Double, sampleRate: Double) =
+            shelf(hz, gainDb, sampleRate, sign = -1.0)
+
+        private fun shelf(hz: Double, gainDb: Double, sampleRate: Double, sign: Double): Biquad {
             val a = 10.0.pow(gainDb / 40.0)
             val w0 = 2.0 * PI * hz / sampleRate
-            val cosW0 = cos(w0)
+            val cosW0 = sign * cos(w0)
             val k = 2.0 * sqrt(a) * sin(w0) / sqrt(2.0)
             return normalized(
                 a * ((a + 1) - (a - 1) * cosW0 + k),
-                2.0 * a * ((a - 1) - (a + 1) * cosW0),
+                sign * 2.0 * a * ((a - 1) - (a + 1) * cosW0),
                 a * ((a + 1) - (a - 1) * cosW0 - k),
                 (a + 1) + (a - 1) * cosW0 + k,
-                -2.0 * ((a - 1) + (a + 1) * cosW0),
+                sign * -2.0 * ((a - 1) + (a + 1) * cosW0),
                 (a + 1) + (a - 1) * cosW0 - k,
-            )
-        }
-
-        fun highShelf(hz: Double, gainDb: Double, sampleRate: Double): Biquad {
-            val a = 10.0.pow(gainDb / 40.0)
-            val w0 = 2.0 * PI * hz / sampleRate
-            val cosW0 = cos(w0)
-            val k = 2.0 * sqrt(a) * sin(w0) / sqrt(2.0)
-            return normalized(
-                a * ((a + 1) + (a - 1) * cosW0 + k),
-                -2.0 * a * ((a - 1) + (a + 1) * cosW0),
-                a * ((a + 1) + (a - 1) * cosW0 - k),
-                (a + 1) - (a - 1) * cosW0 + k,
-                2.0 * ((a - 1) - (a + 1) * cosW0),
-                (a + 1) - (a - 1) * cosW0 - k,
             )
         }
     }
