@@ -1,14 +1,9 @@
 package io.github.amahteru.whitenoise.ui.screens
 
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import io.github.amahteru.whitenoise.R
@@ -19,32 +14,6 @@ import io.github.amahteru.whitenoise.ui.NoiseViewModel
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainAppScreen(uiState: NoiseUiState, viewModel: NoiseViewModel) {
-    val context = LocalContext.current
-
-    var hasNotificationPermission by remember {
-        mutableStateOf(
-            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
-                PackageManager.PERMISSION_GRANTED
-        )
-    }
-
-    val permissionLauncher =
-        rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.RequestPermission(),
-            onResult = { isGranted ->
-                hasNotificationPermission = isGranted
-                viewModel.togglePlayPause()
-            },
-        )
-
-    fun onPlayPauseClicked() {
-        if (!hasNotificationPermission) {
-            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            return
-        }
-        viewModel.togglePlayPause()
-    }
-
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     val colorListState = rememberLazyListState()
     val otherListState = rememberLazyListState()
@@ -67,7 +36,7 @@ fun MainAppScreen(uiState: NoiseUiState, viewModel: NoiseViewModel) {
         },
         floatingActionButton = {
             if (selectedTab == 0 || selectedTab == 1) {
-                FloatingActionButton(onClick = { onPlayPauseClicked() }) {
+                FloatingActionButton(onClick = { viewModel.togglePlayPause() }) {
                     Icon(
                         painter =
                             painterResource(
