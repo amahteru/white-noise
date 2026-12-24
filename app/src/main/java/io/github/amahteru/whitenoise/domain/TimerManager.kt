@@ -23,7 +23,6 @@ enum class TimerEvent {
 @Singleton
 class TimerManager @Inject constructor(private val settingsDataStore: SettingsDataStore) {
     companion object {
-        const val FADE_WINDOW_MILLIS = 60_000L
         private const val TICK_MILLIS = 1_000L
     }
 
@@ -149,7 +148,6 @@ class TimerManager @Inject constructor(private val settingsDataStore: SettingsDa
         _isTimerRunning.value = true
 
         tickerJob = scope.launch {
-            var fadeTriggered = false
             while (true) {
                 val remaining = endTime - System.currentTimeMillis()
                 if (remaining <= 0L) {
@@ -158,10 +156,6 @@ class TimerManager @Inject constructor(private val settingsDataStore: SettingsDa
                     break
                 }
                 _activeRemainingMillis.value = remaining
-                if (!fadeTriggered && remaining <= FADE_WINDOW_MILLIS) {
-                    fadeTriggered = true
-                    _timerEvents.tryEmit(TimerEvent.TIMER_UPDATED)
-                }
                 delay(TICK_MILLIS)
             }
         }

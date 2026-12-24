@@ -40,7 +40,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -66,8 +65,8 @@ class NoiseService : MediaSessionService() {
         private const val FADE_IN_MILLIS = 1_000L
         private const val FADE_OUT_MILLIS = 500L
         private const val VOLUME_STEP_MILLIS = 20L
-        private const val DAILY_STOP_MIN_POLL_MILLIS = 1_000L
-        private const val DAILY_STOP_MAX_POLL_MILLIS = 15_000L
+        private const val STOP_FADE_MILLIS = 60_000L
+        private const val STOP_POLL_MILLIS = 1_000L
         private const val SILENCE_DURATION_US = 365L * 24 * 60 * 60 * 1_000_000
 
         private val CUSTOM_ACTIONS = listOf(SET_LIVE_VOLUME, SET_LIVE_BALANCE)
@@ -116,6 +115,8 @@ class NoiseService : MediaSessionService() {
     }
     private var isMutedByCall = false
     private var dailyStop = DailyStopSchedule()
+    private var dailyStopAt = Long.MAX_VALUE
+    private var dailyStopFadeMillis = STOP_FADE_MILLIS
     private var reconnectDeadline = 0L
     private var shouldPlay = false
     private var fadeJob: Job? = null
@@ -178,10 +179,7 @@ class NoiseService : MediaSessionService() {
                     ) {
                         shouldPlay = false
                         isMutedByCall = false
-                        val now = System.currentTimeMillis()
-                        val untilStopFade =
-                            dailyStop.nextStopAt(now)?.minus(now + TimerManager.FADE_WINDOW_MILLIS)
-                                ?: Long.MAX_VALUE
+                        val untilStopFade = untilDailyStop() - STOP_FADE_MILLIS
                         reconnectDeadline =
                             SystemClock.elapsedRealtime() +
                                 untilStopFade.coerceAtMost(RESUME_AFTER_DISCONNECT_WINDOW_MILLIS)
@@ -274,7 +272,11 @@ class NoiseService : MediaSessionService() {
             applySetting(Settings::volume) { noiseProcessor.volume = it }
             applySetting(Settings::noiseType) { noiseProcessor.noiseType = it }
             applySetting(Settings::balance) { noiseProcessor.balance = it }
-            applySetting(Settings::dailyStop) { dailyStop = it }
+            applySetting(Settings::dailyStop) {
+                dailyStop = it
+                scheduleDailyStop()
+                refreshVolume()
+            }
             applySetting(Settings::isSpatialAudioEnabled) {
                 noiseProcessor.isSpatialAudioEnabled = it
             }
@@ -282,45 +284,10 @@ class NoiseService : MediaSessionService() {
             launch(Dispatchers.Main.immediate) {
                 timerManager.timerEvents.collect { event ->
                     when (event) {
-                        TimerEvent.TIMER_UPDATED -> {
-                            if (player.isPlaying && shouldPlay) fadeToTargetVolume()
-                        }
+                        TimerEvent.TIMER_UPDATED -> refreshVolume()
                         TimerEvent.TIMER_FINISHED -> mediaSession.player.pause()
                     }
                 }
-            }
-
-            launch {
-                settings
-                    .map { it.dailyStop }
-                    .distinctUntilChanged()
-                    .collectLatest { schedule ->
-                        var handledStopAt = 0L
-                        while (true) {
-                            val now = System.currentTimeMillis()
-                            val stopAt = schedule.nextStopAt(now) ?: break
-                            val untilStop = stopAt - now
-                            val timerEndsFirst =
-                                timerManager.isTimerRunning.value &&
-                                    timerManager.currentRemainingMillis() <= untilStop
-                            if (
-                                untilStop <= TimerManager.FADE_WINDOW_MILLIS &&
-                                    stopAt != handledStopAt &&
-                                    player.isPlaying &&
-                                    shouldPlay &&
-                                    !timerEndsFirst
-                            ) {
-                                handledStopAt = stopAt
-                                timerManager.startTimer(untilStop)
-                            }
-                            delay(
-                                (untilStop - TimerManager.FADE_WINDOW_MILLIS).coerceIn(
-                                    DAILY_STOP_MIN_POLL_MILLIS,
-                                    DAILY_STOP_MAX_POLL_MILLIS,
-                                )
-                            )
-                        }
-                    }
             }
         }
 
@@ -355,6 +322,7 @@ class NoiseService : MediaSessionService() {
 
     private fun resumePlaybackWithFade() {
         timerManager.cancelIfExpired()
+        scheduleDailyStop()
         fadeJob?.cancel()
         shouldPlay = true
         reconnectDeadline = 0L
@@ -373,41 +341,54 @@ class NoiseService : MediaSessionService() {
         }
     }
 
-    private fun targetVolume(): Float {
-        if (isMutedByCall) return 0f
-        if (!timerManager.isTimerRunning.value) return 1f
-        return (timerManager.currentRemainingMillis().toFloat() / fadeWindowMillis()).coerceIn(
-            0f,
-            1f,
-        )
+    private fun scheduleDailyStop() {
+        dailyStopAt = dailyStop.nextStopAt(System.currentTimeMillis()) ?: Long.MAX_VALUE
+        dailyStopFadeMillis = untilDailyStop().coerceIn(1L, STOP_FADE_MILLIS)
     }
 
-    private fun isInTimerFade(): Boolean =
-        timerManager.isTimerRunning.value &&
-            timerManager.currentRemainingMillis() in 1L..fadeWindowMillis()
+    private fun untilDailyStop(): Long = dailyStopAt - System.currentTimeMillis()
 
-    private fun fadeWindowMillis(): Long =
-        timerManager.totalTimerMillis.value
-            .takeIf { it > 0L }
-            ?.coerceAtMost(TimerManager.FADE_WINDOW_MILLIS) ?: TimerManager.FADE_WINDOW_MILLIS
+    private fun targetVolume(): Float = if (isMutedByCall) 0f else stopFadeLevel()
+
+    private fun stopFadeLevel(): Float {
+        val dailyStopLevel = untilDailyStop().toFloat() / dailyStopFadeMillis
+        val timerLevel =
+            if (timerManager.isTimerRunning.value) {
+                timerManager.currentRemainingMillis().toFloat() / timerFadeMillis()
+            } else {
+                1f
+            }
+        return minOf(dailyStopLevel, timerLevel).coerceIn(0f, 1f)
+    }
+
+    private fun timerFadeMillis(): Long =
+        timerManager.totalTimerMillis.value.takeIf { it > 0L }?.coerceAtMost(STOP_FADE_MILLIS)
+            ?: STOP_FADE_MILLIS
+
+    private fun refreshVolume() {
+        if (player.isPlaying && shouldPlay) fadeToTargetVolume()
+    }
 
     private fun fadeToTargetVolume() {
         fadeJob?.cancel()
         fadeJob = serviceScope.launch { followTargetVolume() }
     }
 
-    private suspend fun followTargetVolume() =
-        rampVolume(
-            if (isMutedByCall) FADE_OUT_MILLIS else FADE_IN_MILLIS,
-            target = ::targetVolume,
-            holdWhile = ::isInTimerFade,
-        )
+    private suspend fun followTargetVolume() {
+        rampVolume(if (isMutedByCall) FADE_OUT_MILLIS else FADE_IN_MILLIS, ::targetVolume)
+        while (untilDailyStop() > 0L) {
+            if (stopFadeLevel() < 1f) {
+                player.volume = targetVolume()
+                delay(VOLUME_STEP_MILLIS)
+            } else {
+                scheduleDailyStop()
+                delay(STOP_POLL_MILLIS)
+            }
+        }
+        mediaSession.player.pause()
+    }
 
-    private suspend fun rampVolume(
-        durationMs: Long,
-        target: () -> Float,
-        holdWhile: () -> Boolean = { false },
-    ) {
+    private suspend fun rampVolume(durationMs: Long, target: () -> Float) {
         val from = player.volume
         val start = SystemClock.uptimeMillis()
         do {
@@ -415,7 +396,7 @@ class NoiseService : MediaSessionService() {
                 ((SystemClock.uptimeMillis() - start).toFloat() / durationMs).coerceIn(0f, 1f)
             player.volume = from + (target() - from) * ramp
             delay(VOLUME_STEP_MILLIS)
-        } while (ramp < 1f || holdWhile())
+        } while (ramp < 1f)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession =
