@@ -183,10 +183,6 @@ class NoiseService : MediaSessionService() {
                                 untilStop.coerceAtMost(RESUME_AFTER_DISCONNECT_WINDOW_MILLIS)
 
                         fadeJob?.cancel()
-                    } else if (
-                        playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST
-                    ) {
-                        reconnectDeadline = 0L
                     }
                     wasPlayWhenReady = playWhenReady
                 }
@@ -348,6 +344,7 @@ class NoiseService : MediaSessionService() {
     private fun resumePlaybackWithFade(mutedByCall: Boolean = false) {
         fadeJob?.cancel()
         isPausing = false
+        reconnectDeadline = 0L
         isMutedByCall = mutedByCall
         if (player.playWhenReady && player.playbackState == Player.STATE_READY) {
             fadeToTargetVolume()
