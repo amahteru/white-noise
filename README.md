@@ -19,7 +19,7 @@
 
 ## 安装
 
-访问项目的 [GitHub Actions](https://github.com/amahteru/white-noise/actions) 页面，点击最新一次成功的构建，在页面底部的 Artifacts 中下载 `WhiteNoise-<版本>.apk`，然后在 Android 设备上安装。
+登录 GitHub 后访问项目的 [GitHub Actions](https://github.com/amahteru/white-noise/actions) 页面，点击最新一次成功的构建，在页面底部的 Artifacts 中下载 `WhiteNoise-<版本>.apk`，然后在 Android 设备上安装。构建产物会过期，过期后请选择更新的构建。
 
 ## 使用
 
