@@ -26,12 +26,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class NoiseUiState(
-    val settings: Settings = Settings(),
-    val isPlaying: Boolean = false,
-    val activeRemainingMillis: Long = 0L,
-    val totalTimerMillis: Long = 0L,
-    val isTimerRunning: Boolean = false,
-    val isLoading: Boolean = true,
+    val settings: Settings,
+    val isPlaying: Boolean,
+    val activeRemainingMillis: Long,
+    val totalTimerMillis: Long,
+    val isTimerRunning: Boolean,
 )
 
 @HiltViewModel
@@ -43,7 +42,7 @@ constructor(private val dataStore: SettingsDataStore, private val timerManager: 
 
     private val _isPlaying = MutableStateFlow(false)
 
-    val uiState: StateFlow<NoiseUiState> =
+    val uiState: StateFlow<NoiseUiState?> =
         combine(
                 dataStore.settings,
                 _isPlaying,
@@ -57,13 +56,12 @@ constructor(private val dataStore: SettingsDataStore, private val timerManager: 
                     activeRemainingMillis = remaining,
                     totalTimerMillis = total,
                     isTimerRunning = isTimerRunning,
-                    isLoading = false,
                 )
             }
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5000),
-                initialValue = NoiseUiState(isLoading = true),
+                initialValue = null,
             )
 
     private val playerListener =
@@ -130,9 +128,8 @@ constructor(private val dataStore: SettingsDataStore, private val timerManager: 
     }
 
     fun startTimer() {
-        timerManager.startOrResume(
-            uiState.value.settings.sleepTimerMinutes.minutes.inWholeMilliseconds
-        )
+        val settings = uiState.value?.settings ?: return
+        timerManager.startOrResume(settings.sleepTimerMinutes.minutes.inWholeMilliseconds)
     }
 
     fun pauseTimer() {

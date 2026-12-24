@@ -15,7 +15,6 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -37,20 +36,18 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         setContent {
-            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            val uiState = viewModel.uiState.collectAsStateWithLifecycle().value ?: return@setContent
             val themeMode = uiState.settings.themeMode
 
-            if (!uiState.isLoading) {
-                LaunchedEffect(themeMode) {
-                    getSystemService(UiModeManager::class.java)
-                        .setApplicationNightMode(
-                            when (themeMode) {
-                                ThemeMode.SYSTEM -> UiModeManager.MODE_NIGHT_AUTO
-                                ThemeMode.LIGHT -> UiModeManager.MODE_NIGHT_NO
-                                ThemeMode.DARK -> UiModeManager.MODE_NIGHT_YES
-                            }
-                        )
-                }
+            LaunchedEffect(themeMode) {
+                getSystemService(UiModeManager::class.java)
+                    .setApplicationNightMode(
+                        when (themeMode) {
+                            ThemeMode.SYSTEM -> UiModeManager.MODE_NIGHT_AUTO
+                            ThemeMode.LIGHT -> UiModeManager.MODE_NIGHT_NO
+                            ThemeMode.DARK -> UiModeManager.MODE_NIGHT_YES
+                        }
+                    )
             }
 
             val darkTheme =
@@ -75,7 +72,7 @@ class MainActivity : ComponentActivity() {
         content.viewTreeObserver.addOnPreDrawListener(
             object : ViewTreeObserver.OnPreDrawListener {
                 override fun onPreDraw(): Boolean {
-                    if (viewModel.uiState.value.isLoading) return false
+                    if (viewModel.uiState.value == null) return false
                     content.viewTreeObserver.removeOnPreDrawListener(this)
                     return true
                 }
