@@ -31,6 +31,9 @@ import kotlin.math.roundToInt
 private const val MAX_SLEEP_TIMER_MINUTES = 120
 private const val SLEEP_TIMER_STEP_MINUTES = 10
 
+private val segmentedRowModifier =
+    Modifier.fillMaxWidth().padding(start = AppSpacing.lg, end = AppSpacing.lg, top = AppSpacing.sm)
+
 @Composable
 fun SettingsScreen(
     innerPadding: PaddingValues,
@@ -143,15 +146,7 @@ fun SettingsScreen(
                 onDailyStopChanged(dailyStop.copy(minuteOfDay = it.hour * 60 + it.minute))
             },
         )
-        MultiChoiceSegmentedButtonRow(
-            modifier =
-                Modifier.fillMaxWidth()
-                    .padding(
-                        start = AppSpacing.lg,
-                        end = AppSpacing.lg,
-                        top = AppSpacing.sm,
-                    )
-        ) {
+        MultiChoiceSegmentedButtonRow(modifier = segmentedRowModifier) {
             val weekdays = stringArrayResource(R.array.weekdays_short)
             DayOfWeek.entries.forEachIndexed { index, day ->
                 SegmentedButton(
@@ -179,15 +174,7 @@ fun SettingsScreen(
 
         SectionDivider()
         SectionHeader(stringResource(R.string.settings_section_appearance))
-        SingleChoiceSegmentedButtonRow(
-            modifier =
-                Modifier.fillMaxWidth()
-                    .padding(
-                        start = AppSpacing.lg,
-                        end = AppSpacing.lg,
-                        top = AppSpacing.sm,
-                    )
-        ) {
+        SingleChoiceSegmentedButtonRow(modifier = segmentedRowModifier) {
             ThemeMode.entries.forEachIndexed { index, mode ->
                 SegmentedButton(
                     selected = themeMode == mode,
