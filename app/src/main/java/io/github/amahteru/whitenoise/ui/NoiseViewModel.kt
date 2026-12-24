@@ -12,7 +12,6 @@ import io.github.amahteru.whitenoise.domain.Settings
 import io.github.amahteru.whitenoise.domain.ThemeMode
 import io.github.amahteru.whitenoise.domain.TimerManager
 import io.github.amahteru.whitenoise.service.NoiseService
-import io.github.amahteru.whitenoise.service.sendFadePlayPause
 import io.github.amahteru.whitenoise.service.sendLiveValue
 import java.time.LocalTime
 import java.time.ZonedDateTime
@@ -69,8 +68,8 @@ constructor(private val dataStore: SettingsDataStore, private val timerManager: 
 
     private val playerListener =
         object : Player.Listener {
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                _isPlaying.value = isPlaying
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                _isPlaying.value = playWhenReady
             }
         }
 
@@ -78,16 +77,12 @@ constructor(private val dataStore: SettingsDataStore, private val timerManager: 
         mediaController?.removeListener(playerListener)
         mediaController = controller
         controller?.addListener(playerListener)
-        _isPlaying.value = controller?.isPlaying == true
+        _isPlaying.value = controller?.playWhenReady == true
     }
 
     fun togglePlayPause() {
         val controller = mediaController ?: return
-
-        val wasPlaying = _isPlaying.value
-        _isPlaying.value = !wasPlaying
-
-        controller.sendFadePlayPause(play = !wasPlaying)
+        if (controller.playWhenReady) controller.pause() else controller.play()
     }
 
     fun previewVolume(volume: Float) {

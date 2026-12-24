@@ -15,8 +15,8 @@ class NoiseTileService : TileService() {
 
     private val playerListener =
         object : Player.Listener {
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                updateTileState(isPlaying)
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                updateTileState(playWhenReady)
             }
         }
 
@@ -31,7 +31,7 @@ class NoiseTileService : TileService() {
                 try {
                     val controller = future.get()
                     controller.addListener(playerListener)
-                    updateTileState(controller.isPlaying)
+                    updateTileState(controller.playWhenReady)
                 } catch (e: Exception) {
                     Log.e("NoiseTileService", "Failed to connect to MediaController", e)
                 }
@@ -63,7 +63,7 @@ class NoiseTileService : TileService() {
     }
 
     private fun togglePlay(controller: MediaController) {
-        controller.sendFadePlayPause(play = !controller.isPlaying)
+        if (controller.playWhenReady) controller.pause() else controller.play()
     }
 
     private fun updateTileState(isPlaying: Boolean) {

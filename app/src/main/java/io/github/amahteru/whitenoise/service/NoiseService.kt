@@ -9,7 +9,8 @@ import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
-import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.ForwardingSimpleBasePlayer
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -45,11 +46,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-fun MediaController.sendFadePlayPause(play: Boolean) {
-    val action = if (play) NoiseService.PLAY_WITH_FADE else NoiseService.PAUSE_WITH_FADE
-    sendCustomCommand(SessionCommand(action, Bundle.EMPTY), Bundle.EMPTY)
-}
-
 fun MediaController.sendLiveValue(action: String, value: Float) {
     sendCustomCommand(
         SessionCommand(action, Bundle.EMPTY),
@@ -61,8 +57,6 @@ fun MediaController.sendLiveValue(action: String, value: Float) {
 @AndroidEntryPoint
 class NoiseService : MediaSessionService() {
     companion object {
-        const val PLAY_WITH_FADE = "PLAY_WITH_FADE"
-        const val PAUSE_WITH_FADE = "PAUSE_WITH_FADE"
         const val SET_LIVE_VOLUME = "SET_LIVE_VOLUME"
         const val SET_LIVE_BALANCE = "SET_LIVE_BALANCE"
         const val EXTRA_VALUE = "value"
@@ -76,8 +70,17 @@ class NoiseService : MediaSessionService() {
         private const val DAILY_STOP_MAX_POLL_MILLIS = 15_000L
         private const val SILENCE_DURATION_US = 365L * 24 * 60 * 60 * 1_000_000
 
-        private val CUSTOM_ACTIONS =
-            listOf(PLAY_WITH_FADE, PAUSE_WITH_FADE, SET_LIVE_VOLUME, SET_LIVE_BALANCE)
+        private val CUSTOM_ACTIONS = listOf(SET_LIVE_VOLUME, SET_LIVE_BALANCE)
+
+        private val SEEK_COMMANDS =
+            intArrayOf(
+                Player.COMMAND_SEEK_TO_DEFAULT_POSITION,
+                Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
+                Player.COMMAND_SEEK_TO_MEDIA_ITEM,
+                Player.COMMAND_SEEK_TO_PREVIOUS,
+                Player.COMMAND_SEEK_BACK,
+                Player.COMMAND_SEEK_FORWARD,
+            )
 
         private val EXTERNAL_OUTPUT_TYPES =
             setOf(
@@ -114,7 +117,7 @@ class NoiseService : MediaSessionService() {
     private var isMutedByCall = false
     private var dailyStop = DailyStopSchedule()
     private var reconnectDeadline = 0L
-    private var isPausing = false
+    private var shouldPlay = false
     private var fadeJob: Job? = null
 
     private val audioDeviceCallback =
@@ -129,7 +132,8 @@ class NoiseService : MediaSessionService() {
                         SystemClock.elapsedRealtime() < reconnectDeadline &&
                             outputs.any { it.isExternal() }
                     ) {
-                        resumePlaybackWithFade(mutedByCall = audioManager.mode in CALL_MODES)
+                        mediaSession.player.play()
+                        isMutedByCall = audioManager.mode in CALL_MODES
                     }
                 }
             }
@@ -167,14 +171,12 @@ class NoiseService : MediaSessionService() {
 
         player.addListener(
             object : Player.Listener {
-                private var wasPlayWhenReady = false
-
                 override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                     if (
-                        wasPlayWhenReady &&
-                            !isPausing &&
+                        shouldPlay &&
                             reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY
                     ) {
+                        shouldPlay = false
                         isMutedByCall = false
                         val now = System.currentTimeMillis()
                         val untilStopFade =
@@ -186,8 +188,9 @@ class NoiseService : MediaSessionService() {
 
                         fadeJob?.cancel()
                     }
-                    wasPlayWhenReady = playWhenReady
                 }
+
+                override fun onPlayerError(error: PlaybackException) = fadeOutAndPause()
             }
         )
 
@@ -219,8 +222,6 @@ class NoiseService : MediaSessionService() {
                     args: Bundle,
                 ): ListenableFuture<SessionResult> {
                     when (customCommand.customAction) {
-                        PLAY_WITH_FADE -> resumePlaybackWithFade()
-                        PAUSE_WITH_FADE -> fadeOutAndPause()
                         SET_LIVE_VOLUME -> noiseProcessor.volume = args.getFloat(EXTRA_VALUE)
                         SET_LIVE_BALANCE -> noiseProcessor.balance = args.getFloat(EXTRA_VALUE)
                     }
@@ -229,18 +230,27 @@ class NoiseService : MediaSessionService() {
             }
 
         val sessionPlayer =
-            object : ForwardingPlayer(player) {
-                override fun play() = resumePlaybackWithFade()
-
-                override fun pause() = fadeOutAndPause()
-
-                override fun stop() {
-                    fadeOutAndPause()
-                    super.stop()
+            object : ForwardingSimpleBasePlayer(player) {
+                override fun getState(): State {
+                    val state = super.getState()
+                    return state
+                        .buildUpon()
+                        .setAvailableCommands(
+                            state.availableCommands.buildUpon().removeAll(*SEEK_COMMANDS).build()
+                        )
+                        .setPlayWhenReady(shouldPlay, state.playWhenReadyChangeReason)
+                        .build()
                 }
 
-                override fun setPlayWhenReady(playWhenReady: Boolean) =
-                    if (playWhenReady) play() else pause()
+                override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
+                    if (playWhenReady) resumePlaybackWithFade() else fadeOutAndPause()
+                    return Futures.immediateVoidFuture()
+                }
+
+                override fun handleStop(): ListenableFuture<*> {
+                    fadeOutAndPause()
+                    return super.handleStop()
+                }
             }
 
         mediaSession =
@@ -273,9 +283,9 @@ class NoiseService : MediaSessionService() {
                 timerManager.timerEvents.collect { event ->
                     when (event) {
                         TimerEvent.TIMER_UPDATED -> {
-                            if (player.isPlaying && !isPausing) fadeToTargetVolume()
+                            if (player.isPlaying && shouldPlay) fadeToTargetVolume()
                         }
-                        TimerEvent.TIMER_FINISHED -> fadeOutAndPause()
+                        TimerEvent.TIMER_FINISHED -> mediaSession.player.pause()
                     }
                 }
             }
@@ -297,7 +307,7 @@ class NoiseService : MediaSessionService() {
                                 untilStop <= TimerManager.FADE_WINDOW_MILLIS &&
                                     stopAt != handledStopAt &&
                                     player.isPlaying &&
-                                    !isPausing &&
+                                    shouldPlay &&
                                     !timerEndsFirst
                             ) {
                                 handledStopAt = stopAt
@@ -324,7 +334,7 @@ class NoiseService : MediaSessionService() {
 
     private fun handleCallState(isCallActive: Boolean) {
         when {
-            isCallActive && player.playWhenReady && !isPausing -> isMutedByCall = true
+            isCallActive && player.playWhenReady && shouldPlay -> isMutedByCall = true
             !isCallActive && isMutedByCall -> isMutedByCall = false
             else -> return
         }
@@ -335,19 +345,18 @@ class NoiseService : MediaSessionService() {
         fadeJob?.cancel()
         isMutedByCall = false
         reconnectDeadline = 0L
-        isPausing = true
+        shouldPlay = false
         fadeJob = serviceScope.launch {
             rampVolume(FADE_OUT_MILLIS, target = { 0f })
             player.pause()
-            isPausing = false
         }
     }
 
-    private fun resumePlaybackWithFade(mutedByCall: Boolean = false) {
+    private fun resumePlaybackWithFade() {
         fadeJob?.cancel()
-        isPausing = false
+        shouldPlay = true
         reconnectDeadline = 0L
-        isMutedByCall = mutedByCall
+        isMutedByCall = false
         if (player.playWhenReady && player.playbackState == Player.STATE_READY) {
             fadeToTargetVolume()
             return
