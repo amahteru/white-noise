@@ -57,7 +57,9 @@ class NoiseAudioProcessor : BaseAudioProcessor() {
     override fun onConfigure(
         inputAudioFormat: AudioProcessor.AudioFormat
     ): AudioProcessor.AudioFormat {
-        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) {
+        if (
+            inputAudioFormat.encoding != C.ENCODING_PCM_16BIT || inputAudioFormat.channelCount != 2
+        ) {
             throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
         }
         return inputAudioFormat
@@ -83,22 +85,18 @@ class NoiseAudioProcessor : BaseAudioProcessor() {
 
         val currentVolume = volume
         val currentBalance = balance
-        val isStereo = inputAudioFormat.channelCount == 2
         val targetGainL = (1f - max(0f, currentBalance)) * currentVolume
         val targetGainR = (1f + min(0f, currentBalance)) * currentVolume
-        val targetSpatial = if (isSpatialAudioEnabled && isStereo) 1f else 0f
-
-        val numShorts = remaining / 2
+        val targetSpatial = if (isSpatialAudioEnabled) 1f else 0f
 
         inputBuffer.position(inputBuffer.position() + remaining)
 
         if (currentNoiseType != noiseType) startCrossfade(noiseType)
 
-        var i = 0
-        while (i < numShorts) {
+        repeat(remaining / inputAudioFormat.bytesPerFrame) {
             val centerWhite = random.nextBipolar()
             val sideWhiteL = random.nextBipolar()
-            val sideWhiteR = if (isStereo) random.nextBipolar() else sideWhiteL
+            val sideWhiteR = random.nextBipolar()
 
             val whiteL = centerWhite * 0.8f + sideWhiteL * 0.6f
             val whiteR = centerWhite * 0.8f + sideWhiteR * 0.6f
@@ -126,7 +124,7 @@ class NoiseAudioProcessor : BaseAudioProcessor() {
             }
 
             spatialMix += (targetSpatial - spatialMix) * smoothing
-            if (isStereo && (spatialMix > 1e-4f || targetSpatial > 0f)) {
+            if (spatialMix > 1e-4f || targetSpatial > 0f) {
                 lfoPhase += lfoStep
                 if (lfoPhase > 2.0 * PI) lfoPhase -= 2.0 * PI
 
@@ -152,14 +150,9 @@ class NoiseAudioProcessor : BaseAudioProcessor() {
             gainR += (targetGainR - gainR) * smoothing
 
             val sampleL = (softLimit(outputL) * gainL * Short.MAX_VALUE).toInt().toShort()
+            val sampleR = (softLimit(outputR) * gainR * Short.MAX_VALUE).toInt().toShort()
             buffer.putShort(sampleL)
-            i++
-
-            if (isStereo) {
-                val sampleR = (softLimit(outputR) * gainR * Short.MAX_VALUE).toInt().toShort()
-                buffer.putShort(sampleR)
-                i++
-            }
+            buffer.putShort(sampleR)
         }
 
         buffer.flip()
