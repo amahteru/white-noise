@@ -12,8 +12,8 @@ internal class CampfireGenerator(sampleRate: Double) : NoiseGenerator() {
     private val loudPopThreshold = 1f - (1.764 / sampleRate).toFloat()
     private val softPopThreshold = 1f - (8.82 / sampleRate).toFloat()
 
-    private val brownL = OnePoleLowpass(exp(-2.0 * PI * 139.0 / sampleRate))
-    private val brownR = OnePoleLowpass(exp(-2.0 * PI * 139.0 / sampleRate))
+    private val brownL = brownLowpass()
+    private val brownR = brownLowpass()
     private val rumbleL = StateVariableFilter(1.0)
     private val rumbleR = StateVariableFilter(1.0)
     private val crackleL = StateVariableFilter(1.0)
@@ -54,7 +54,6 @@ internal class CampfireGenerator(sampleRate: Double) : NoiseGenerator() {
     }
 
     private companion object {
-        fun svfCoefficient(hz: Double, sampleRate: Double) =
-            2.0 * sin(PI * hz.coerceAtMost(sampleRate * 0.45) / sampleRate)
+        fun svfCoefficient(hz: Double, sampleRate: Double) = 2.0 * sin(PI * hz / sampleRate)
     }
 }
