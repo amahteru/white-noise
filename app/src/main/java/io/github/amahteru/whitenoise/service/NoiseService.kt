@@ -111,18 +111,14 @@ class NoiseService : MediaSessionService() {
         handleCallState(mode in CALL_MODES)
     }
     private var isMutedByCall = false
-    private var isPausedByDeviceDisconnect = false
-    private var deviceDisconnectedAt = 0L
+    private var reconnectDeadline = 0L
     private var isPausing = false
     private var fadeJob: Job? = null
 
     private val audioDeviceCallback =
         object : AudioDeviceCallback() {
             override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
-                if (!isPausedByDeviceDisconnect || addedDevices.none { it.isExternal() }) return
-                isPausedByDeviceDisconnect = false
-                val elapsed = SystemClock.elapsedRealtime() - deviceDisconnectedAt
-                if (elapsed > RESUME_AFTER_DISCONNECT_WINDOW_MILLIS) return
+                if (!isAwaitingReconnect() || addedDevices.none { it.isExternal() }) return
 
                 fadeJob?.cancel()
                 fadeJob = serviceScope.launch {
@@ -130,12 +126,12 @@ class NoiseService : MediaSessionService() {
                     val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
                     if (outputs.any { it.isExternal() }) {
                         resumePlaybackWithFade(mutedByCall = audioManager.mode in CALL_MODES)
-                    } else {
-                        isPausedByDeviceDisconnect = true
                     }
                 }
             }
         }
+
+    private fun isAwaitingReconnect() = SystemClock.elapsedRealtime() < reconnectDeadline
 
     private fun AudioDeviceInfo.isExternal() = type in EXTERNAL_OUTPUT_TYPES
 
@@ -178,14 +174,14 @@ class NoiseService : MediaSessionService() {
                             reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY
                     ) {
                         isMutedByCall = false
-                        isPausedByDeviceDisconnect = true
-                        deviceDisconnectedAt = SystemClock.elapsedRealtime()
+                        reconnectDeadline =
+                            SystemClock.elapsedRealtime() + RESUME_AFTER_DISCONNECT_WINDOW_MILLIS
 
                         fadeJob?.cancel()
                     } else if (
                         playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST
                     ) {
-                        isPausedByDeviceDisconnect = false
+                        reconnectDeadline = 0L
                     }
                     wasPlayWhenReady = playWhenReady
                 }
@@ -296,8 +292,7 @@ class NoiseService : MediaSessionService() {
                             if (
                                 untilStop <= TimerManager.FADE_WINDOW_MILLIS &&
                                     stopAt != handledStopAt &&
-                                    (player.isPlaying && !isPausing ||
-                                        isPausedByDeviceDisconnect) &&
+                                    (player.isPlaying && !isPausing || isAwaitingReconnect()) &&
                                     !timerEndsFirst
                             ) {
                                 handledStopAt = stopAt
@@ -334,7 +329,7 @@ class NoiseService : MediaSessionService() {
     private fun fadeOutAndPause() {
         fadeJob?.cancel()
         isMutedByCall = false
-        isPausedByDeviceDisconnect = false
+        reconnectDeadline = 0L
         isPausing = true
         fadeJob = serviceScope.launch {
             rampVolume(FADE_OUT_MILLIS, target = { 0f })
