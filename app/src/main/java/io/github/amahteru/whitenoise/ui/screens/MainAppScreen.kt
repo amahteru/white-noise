@@ -1,5 +1,7 @@
 package io.github.amahteru.whitenoise.ui.screens
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -11,30 +13,30 @@ import io.github.amahteru.whitenoise.ui.NoiseCategory
 import io.github.amahteru.whitenoise.ui.NoiseUiState
 import io.github.amahteru.whitenoise.ui.NoiseViewModel
 
+private enum class Tab(
+    @DrawableRes val icon: Int,
+    @StringRes val label: Int,
+    @StringRes val title: Int,
+    val category: NoiseCategory?,
+) {
+    COLORS(R.drawable.ic_palette, R.string.nav_colors, R.string.title_colors, NoiseCategory.COLOR),
+    OTHERS(R.drawable.ic_forest, R.string.nav_others, R.string.title_others, NoiseCategory.OTHER),
+    SETTINGS(R.drawable.ic_settings, R.string.nav_settings, R.string.nav_settings, null),
+}
+
 @Composable
 fun MainAppScreen(uiState: NoiseUiState, viewModel: NoiseViewModel) {
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var selectedTab by rememberSaveable { mutableStateOf(Tab.COLORS) }
+    val category = selectedTab.category
     val colorListState = rememberLazyListState()
     val otherListState = rememberLazyListState()
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        stringResource(
-                            when (selectedTab) {
-                                0 -> R.string.title_colors
-                                1 -> R.string.title_others
-                                else -> R.string.nav_settings
-                            }
-                        )
-                    )
-                }
-            )
+            TopAppBar(title = { Text(stringResource(selectedTab.title)) })
         },
         floatingActionButton = {
-            if (selectedTab == 0 || selectedTab == 1) {
+            if (category != null) {
                 FloatingActionButton(onClick = { viewModel.togglePlayPause() }) {
                     Icon(
                         painter =
@@ -53,30 +55,24 @@ fun MainAppScreen(uiState: NoiseUiState, viewModel: NoiseViewModel) {
         },
         bottomBar = {
             NavigationBar {
-                listOf(
-                        R.drawable.ic_palette to R.string.nav_colors,
-                        R.drawable.ic_forest to R.string.nav_others,
-                        R.drawable.ic_settings to R.string.nav_settings,
+                Tab.entries.forEach { tab ->
+                    NavigationBarItem(
+                        icon = { Icon(painterResource(tab.icon), contentDescription = null) },
+                        label = { Text(stringResource(tab.label)) },
+                        selected = selectedTab == tab,
+                        onClick = { selectedTab = tab },
                     )
-                    .forEachIndexed { index, (icon, label) ->
-                        NavigationBarItem(
-                            icon = { Icon(painterResource(icon), contentDescription = null) },
-                            label = { Text(stringResource(label)) },
-                            selected = selectedTab == index,
-                            onClick = { selectedTab = index },
-                        )
-                    }
+                }
             }
         },
     ) { paddingValues ->
-        if (selectedTab == 0 || selectedTab == 1) {
+        if (category != null) {
             SoundsScreen(
                 innerPadding = paddingValues,
                 currentType = uiState.settings.noiseType,
-                noises =
-                    if (selectedTab == 0) NoiseCategory.COLOR.types else NoiseCategory.OTHER.types,
+                noises = category.types,
                 onTypeSelected = { viewModel.setNoiseType(it) },
-                listState = if (selectedTab == 0) colorListState else otherListState,
+                listState = if (selectedTab == Tab.COLORS) colorListState else otherListState,
             )
         } else {
             SettingsScreen(
