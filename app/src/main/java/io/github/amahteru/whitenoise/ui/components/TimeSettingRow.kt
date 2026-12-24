@@ -54,17 +54,14 @@ private fun ClockTimePickerDialog(
             initialMinute = initial.minute,
             is24Hour = true,
         )
-    var displayMode by remember { mutableStateOf(TimePickerDisplayMode.Picker) }
+    var isInputMode by rememberSaveable { mutableStateOf(false) }
+    val displayMode = if (isInputMode) TimePickerDisplayMode.Input else TimePickerDisplayMode.Picker
     TimePickerDialog(
         onDismissRequest = onDismiss,
         title = { TimePickerDialogDefaults.Title(displayMode = displayMode) },
         modeToggleButton = {
             TimePickerDialogDefaults.DisplayModeToggle(
-                onDisplayModeChange = {
-                    displayMode =
-                        if (displayMode == TimePickerDisplayMode.Picker) TimePickerDisplayMode.Input
-                        else TimePickerDisplayMode.Picker
-                },
+                onDisplayModeChange = { isInputMode = !isInputMode },
                 displayMode = displayMode,
             )
         },
@@ -77,10 +74,10 @@ private fun ClockTimePickerDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         },
     ) {
-        if (displayMode == TimePickerDisplayMode.Picker) {
-            TimePicker(state = state)
-        } else {
+        if (isInputMode) {
             TimeInput(state = state)
+        } else {
+            TimePicker(state = state)
         }
     }
 }
