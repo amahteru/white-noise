@@ -200,10 +200,9 @@ class NoiseService : MediaSessionService() {
                 ): MediaSession.ConnectionResult {
                     val result =
                         MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
-                    if (controller.packageName == packageName || controller.isTrusted) {
+                    if (controller.isTrusted) {
                         result.setAvailableSessionCommands(
-                            MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
-                                .buildUpon()
+                            MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
                                 .apply {
                                     CUSTOM_ACTIONS.forEach { add(SessionCommand(it, Bundle.EMPTY)) }
                                 }
