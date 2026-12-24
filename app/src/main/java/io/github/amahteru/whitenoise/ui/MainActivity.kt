@@ -87,7 +87,7 @@ class MainActivity : ComponentActivity() {
         controllerFuture = future
         future.addListener(
             {
-                if (future !== controllerFuture) return@addListener
+                if (future !== controllerFuture || future.isCancelled) return@addListener
                 try {
                     viewModel.setMediaController(future.get())
                 } catch (e: Exception) {
