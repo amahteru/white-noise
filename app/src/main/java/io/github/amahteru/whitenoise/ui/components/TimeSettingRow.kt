@@ -3,6 +3,7 @@ package io.github.amahteru.whitenoise.ui.components
 import androidx.annotation.DrawableRes
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import io.github.amahteru.whitenoise.R
@@ -16,7 +17,7 @@ fun TimeSettingRow(
     time: LocalTime,
     onTimeSelected: (LocalTime) -> Unit,
 ) {
-    var showPicker by remember { mutableStateOf(false) }
+    var showPicker by rememberSaveable { mutableStateOf(false) }
     ListItem(
         supportingContent = { Text(summary) },
         leadingContent = { Icon(painterResource(icon), contentDescription = null) },
