@@ -21,7 +21,7 @@ fun SliderSettingRow(
     labels: List<String> = emptyList(),
     steps: Int = 0,
 ) {
-    val state = remember(value, steps, valueRange) { SliderState(value, steps, valueRange) }
+    val state = remember(steps, valueRange) { SliderState(value, steps, valueRange) }
     ListItem(
         leadingContent = { Icon(painter = painterResource(icon), contentDescription = null) },
         supportingContent = {
