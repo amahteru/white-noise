@@ -177,10 +177,12 @@ class NoiseService : MediaSessionService() {
                     ) {
                         isMutedByCall = false
                         val now = System.currentTimeMillis()
-                        val untilStop = dailyStop.nextStopAt(now)?.minus(now) ?: Long.MAX_VALUE
+                        val untilStopFade =
+                            dailyStop.nextStopAt(now)?.minus(now + TimerManager.FADE_WINDOW_MILLIS)
+                                ?: Long.MAX_VALUE
                         reconnectDeadline =
                             SystemClock.elapsedRealtime() +
-                                untilStop.coerceAtMost(RESUME_AFTER_DISCONNECT_WINDOW_MILLIS)
+                                untilStopFade.coerceAtMost(RESUME_AFTER_DISCONNECT_WINDOW_MILLIS)
 
                         fadeJob?.cancel()
                     }
