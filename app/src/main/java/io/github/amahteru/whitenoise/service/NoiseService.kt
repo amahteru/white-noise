@@ -27,6 +27,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.amahteru.whitenoise.audio.NoiseAudioProcessor
 import io.github.amahteru.whitenoise.data.SettingsDataStore
+import io.github.amahteru.whitenoise.domain.DailyStopSchedule
 import io.github.amahteru.whitenoise.domain.Settings
 import io.github.amahteru.whitenoise.domain.TimerEvent
 import io.github.amahteru.whitenoise.domain.TimerManager
@@ -111,6 +112,7 @@ class NoiseService : MediaSessionService() {
         handleCallState(mode in CALL_MODES)
     }
     private var isMutedByCall = false
+    private var dailyStop = DailyStopSchedule()
     private var reconnectDeadline = 0L
     private var isPausing = false
     private var fadeJob: Job? = null
@@ -118,20 +120,20 @@ class NoiseService : MediaSessionService() {
     private val audioDeviceCallback =
         object : AudioDeviceCallback() {
             override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
-                if (!isAwaitingReconnect() || addedDevices.none { it.isExternal() }) return
+                if (addedDevices.none { it.isExternal() }) return
 
-                fadeJob?.cancel()
-                fadeJob = serviceScope.launch {
+                serviceScope.launch {
                     delay(DEVICE_SETTLE_MILLIS)
                     val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-                    if (outputs.any { it.isExternal() }) {
+                    if (
+                        SystemClock.elapsedRealtime() < reconnectDeadline &&
+                            outputs.any { it.isExternal() }
+                    ) {
                         resumePlaybackWithFade(mutedByCall = audioManager.mode in CALL_MODES)
                     }
                 }
             }
         }
-
-    private fun isAwaitingReconnect() = SystemClock.elapsedRealtime() < reconnectDeadline
 
     private fun AudioDeviceInfo.isExternal() = type in EXTERNAL_OUTPUT_TYPES
 
@@ -174,8 +176,11 @@ class NoiseService : MediaSessionService() {
                             reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY
                     ) {
                         isMutedByCall = false
+                        val now = System.currentTimeMillis()
+                        val untilStop = dailyStop.nextStopAt(now)?.minus(now) ?: Long.MAX_VALUE
                         reconnectDeadline =
-                            SystemClock.elapsedRealtime() + RESUME_AFTER_DISCONNECT_WINDOW_MILLIS
+                            SystemClock.elapsedRealtime() +
+                                untilStop.coerceAtMost(RESUME_AFTER_DISCONNECT_WINDOW_MILLIS)
 
                         fadeJob?.cancel()
                     } else if (
@@ -261,6 +266,7 @@ class NoiseService : MediaSessionService() {
             applySetting(Settings::volume) { noiseProcessor.volume = it }
             applySetting(Settings::noiseType) { noiseProcessor.noiseType = it }
             applySetting(Settings::balance) { noiseProcessor.balance = it }
+            applySetting(Settings::dailyStop) { dailyStop = it }
             applySetting(Settings::isSpatialAudioEnabled) {
                 noiseProcessor.isSpatialAudioEnabled = it
             }
@@ -292,7 +298,8 @@ class NoiseService : MediaSessionService() {
                             if (
                                 untilStop <= TimerManager.FADE_WINDOW_MILLIS &&
                                     stopAt != handledStopAt &&
-                                    (player.isPlaying && !isPausing || isAwaitingReconnect()) &&
+                                    player.isPlaying &&
+                                    !isPausing &&
                                     !timerEndsFirst
                             ) {
                                 handledStopAt = stopAt
