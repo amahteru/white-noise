@@ -28,11 +28,9 @@ android {
         listOf(System.getenv(env), keystoreProps.getProperty(prop)).firstOrNull { !it.isNullOrBlank() }
 
     val releaseSigning = signingValue("KEYSTORE_FILE_PATH", "storeFile")
-        ?.let { file(it) }
-        ?.takeIf { it.exists() }
         ?.let { keystore ->
             signingConfigs.create("release") {
-                storeFile = keystore
+                storeFile = rootProject.file(keystore)
                 storePassword = signingValue("KEYSTORE_PASSWORD", "storePassword")
                 keyAlias = signingValue("KEY_ALIAS", "keyAlias")
                 keyPassword = signingValue("KEY_PASSWORD", "keyPassword")
