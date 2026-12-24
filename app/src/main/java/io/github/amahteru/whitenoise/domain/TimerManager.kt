@@ -94,6 +94,10 @@ class TimerManager @Inject constructor(private val settingsDataStore: SettingsDa
         _timerEvents.tryEmit(TimerEvent.TIMER_UPDATED)
     }
 
+    fun cancelIfExpired() {
+        if (_isTimerRunning.value && currentRemainingMillis() == 0L) cancelTimer()
+    }
+
     private fun start(durationMs: Long, keepTotal: Boolean) {
         if (durationMs <= 0L) return
         val newTotal = if (keepTotal && _totalTimerMillis.value > 0L) null else durationMs

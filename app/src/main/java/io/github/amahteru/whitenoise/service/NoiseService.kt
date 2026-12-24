@@ -279,7 +279,7 @@ class NoiseService : MediaSessionService() {
                 noiseProcessor.isSpatialAudioEnabled = it
             }
 
-            launch {
+            launch(Dispatchers.Main.immediate) {
                 timerManager.timerEvents.collect { event ->
                     when (event) {
                         TimerEvent.TIMER_UPDATED -> {
@@ -354,6 +354,7 @@ class NoiseService : MediaSessionService() {
     }
 
     private fun resumePlaybackWithFade() {
+        timerManager.cancelIfExpired()
         fadeJob?.cancel()
         shouldPlay = true
         reconnectDeadline = 0L
