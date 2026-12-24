@@ -11,7 +11,6 @@ import io.github.amahteru.whitenoise.ui.NoiseCategory
 import io.github.amahteru.whitenoise.ui.NoiseUiState
 import io.github.amahteru.whitenoise.ui.NoiseViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainAppScreen(uiState: NoiseUiState, viewModel: NoiseViewModel) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }

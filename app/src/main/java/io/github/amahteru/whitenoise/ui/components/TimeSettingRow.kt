@@ -41,7 +41,6 @@ fun TimeSettingRow(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ClockTimePickerDialog(
     initial: LocalTime,

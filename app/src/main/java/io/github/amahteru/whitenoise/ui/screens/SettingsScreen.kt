@@ -31,7 +31,6 @@ import kotlin.math.roundToInt
 private const val MAX_SLEEP_TIMER_MINUTES = 120
 private const val SLEEP_TIMER_STEP_MINUTES = 10
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     innerPadding: PaddingValues,
