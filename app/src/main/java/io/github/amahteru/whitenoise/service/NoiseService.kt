@@ -248,8 +248,8 @@ class NoiseService : MediaSessionService() {
                 }
 
                 override fun handleStop(): ListenableFuture<*> {
-                    fadeOutAndPause()
-                    return super.handleStop()
+                    fadeOutAndPause(andThen = player::stop)
+                    return Futures.immediateVoidFuture()
                 }
             }
 
@@ -341,7 +341,7 @@ class NoiseService : MediaSessionService() {
         fadeToTargetVolume()
     }
 
-    private fun fadeOutAndPause() {
+    private fun fadeOutAndPause(andThen: () -> Unit = {}) {
         fadeJob?.cancel()
         isMutedByCall = false
         reconnectDeadline = 0L
@@ -349,6 +349,7 @@ class NoiseService : MediaSessionService() {
         fadeJob = serviceScope.launch {
             rampVolume(FADE_OUT_MILLIS, target = { 0f })
             player.pause()
+            andThen()
         }
     }
 
