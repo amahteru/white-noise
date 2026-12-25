@@ -154,7 +154,7 @@ class NoiseAudioProcessor : BaseAudioProcessor() {
             gainR += (targetGainR - gainR) * smoothing
 
             fadeInProgress = min(1f, fadeInProgress + fadeInStep)
-            val scale = fadeInProgress * Short.MAX_VALUE
+            val scale = fadeInProgress * fadeInProgress * Short.MAX_VALUE
             val sampleL = (softLimit(outputL) * gainL * scale).toInt().toShort()
             val sampleR = (softLimit(outputR) * gainR * scale).toInt().toShort()
             buffer.putShort(sampleL)
