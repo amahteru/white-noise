@@ -332,7 +332,7 @@ class NoiseService : MediaSessionService() {
         }
         fadeJob = serviceScope.launch {
             playerReady.await()
-            player.volume = 0f
+            player.volume = targetVolume()
             flushPlayerBuffer()
             player.prepare()
             player.play()

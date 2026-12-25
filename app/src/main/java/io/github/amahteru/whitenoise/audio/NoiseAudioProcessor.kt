@@ -33,6 +33,8 @@ class NoiseAudioProcessor : BaseAudioProcessor() {
 
     private var crossfadeProgress = 1f
     private var crossfadeStep = 0f
+    private var fadeInProgress = 0f
+    private var fadeInStep = 0f
     private var lfoPhase = 0.0
     private var lfoStep = 0.0
     private var smoothing = 0f
@@ -75,6 +77,8 @@ class NoiseAudioProcessor : BaseAudioProcessor() {
         currentGenerator = createGenerator(currentNoiseType)
         fadingVoices.clear()
         crossfadeProgress = 1f
+        fadeInStep = 1f / (sampleRate * FADE_IN_SECONDS)
+        fadeInProgress = 0f
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
@@ -149,8 +153,10 @@ class NoiseAudioProcessor : BaseAudioProcessor() {
             gainL += (targetGainL - gainL) * smoothing
             gainR += (targetGainR - gainR) * smoothing
 
-            val sampleL = (softLimit(outputL) * gainL * Short.MAX_VALUE).toInt().toShort()
-            val sampleR = (softLimit(outputR) * gainR * Short.MAX_VALUE).toInt().toShort()
+            fadeInProgress = min(1f, fadeInProgress + fadeInStep)
+            val scale = fadeInProgress * Short.MAX_VALUE
+            val sampleL = (softLimit(outputL) * gainL * scale).toInt().toShort()
+            val sampleR = (softLimit(outputR) * gainR * scale).toInt().toShort()
             buffer.putShort(sampleL)
             buffer.putShort(sampleR)
         }
@@ -160,6 +166,7 @@ class NoiseAudioProcessor : BaseAudioProcessor() {
 
     private companion object {
         const val CROSSFADE_SECONDS = 1.5f
+        const val FADE_IN_SECONDS = 1f
         const val SPATIAL_LFO_HZ = 0.05
         const val GAIN_SMOOTHING_SECONDS = 0.02
         const val LIMIT_KNEE = 0.8f
