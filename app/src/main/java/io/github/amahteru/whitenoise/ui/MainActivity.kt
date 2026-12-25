@@ -50,12 +50,7 @@ class MainActivity : ComponentActivity() {
                     )
             }
 
-            val darkTheme =
-                when (themeMode) {
-                    ThemeMode.SYSTEM -> isSystemInDarkTheme()
-                    ThemeMode.LIGHT -> false
-                    ThemeMode.DARK -> true
-                }
+            val darkTheme = isSystemInDarkTheme()
 
             DisposableEffect(darkTheme) {
                 val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { darkTheme }
