@@ -166,7 +166,7 @@ class NoiseAudioProcessor : BaseAudioProcessor() {
 
     private companion object {
         const val CROSSFADE_SECONDS = 1.5f
-        const val FADE_IN_SECONDS = 1f
+        const val FADE_IN_SECONDS = 2f
         const val SPATIAL_LFO_HZ = 0.05
         const val GAIN_SMOOTHING_SECONDS = 0.02
         const val LIMIT_KNEE = 0.8f
