@@ -33,6 +33,7 @@ import io.github.amahteru.whitenoise.domain.Settings
 import io.github.amahteru.whitenoise.domain.TimerEvent
 import io.github.amahteru.whitenoise.domain.TimerManager
 import javax.inject.Inject
+import kotlin.math.sqrt
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -62,8 +63,7 @@ class NoiseService : MediaSessionService() {
 
         private const val RESUME_AFTER_DISCONNECT_WINDOW_MILLIS = 5 * 60_000L
         private const val DEVICE_SETTLE_MILLIS = 1_000L
-        private const val FADE_IN_MILLIS = 1_000L
-        private const val FADE_OUT_MILLIS = 500L
+        private const val FADE_MILLIS = 1_000L
         private const val VOLUME_STEP_MILLIS = 20L
         private const val STOP_FADE_MILLIS = 60_000L
         private const val STOP_POLL_MILLIS = 1_000L
@@ -313,7 +313,7 @@ class NoiseService : MediaSessionService() {
         reconnectDeadline = 0L
         shouldPlay = false
         fadeJob = serviceScope.launch {
-            rampVolume(FADE_OUT_MILLIS, target = { 0f })
+            rampVolume { 0f }
             player.pause()
             andThen()
         }
@@ -375,7 +375,7 @@ class NoiseService : MediaSessionService() {
     }
 
     private suspend fun followTargetVolume() {
-        rampVolume(if (isMutedByCall) FADE_OUT_MILLIS else FADE_IN_MILLIS, ::targetVolume)
+        rampVolume(::targetVolume)
         while (untilDailyStop() > 0L) {
             if (stopFadeLevel() < 1f) {
                 player.volume = targetVolume()
@@ -388,13 +388,14 @@ class NoiseService : MediaSessionService() {
         mediaSession.player.pause()
     }
 
-    private suspend fun rampVolume(durationMs: Long, target: () -> Float) {
-        val from = player.volume
+    private suspend fun rampVolume(target: () -> Float) {
+        val from = sqrt(player.volume)
         val start = SystemClock.uptimeMillis()
         do {
             val ramp =
-                ((SystemClock.uptimeMillis() - start).toFloat() / durationMs).coerceIn(0f, 1f)
-            player.volume = from + (target() - from) * ramp
+                ((SystemClock.uptimeMillis() - start).toFloat() / FADE_MILLIS).coerceIn(0f, 1f)
+            val level = from + (sqrt(target()) - from) * ramp
+            player.volume = level * level
             delay(VOLUME_STEP_MILLIS)
         } while (ramp < 1f)
     }
