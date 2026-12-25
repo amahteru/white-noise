@@ -357,7 +357,8 @@ class NoiseService : MediaSessionService() {
             } else {
                 1f
             }
-        return minOf(dailyStopLevel, timerLevel).coerceIn(0f, 1f)
+        val level = minOf(dailyStopLevel, timerLevel).coerceIn(0f, 1f)
+        return level * level
     }
 
     private fun timerFadeMillis(): Long =
